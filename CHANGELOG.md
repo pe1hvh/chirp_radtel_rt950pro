@@ -2,7 +2,8 @@
 
 ## 0.1.9 — 2026-12-04
 
-Seven settings added in vendor CPS v1.3.x, under Function Settings in CHIRP.
+Seven settings added in vendor CPS v1.3.x, under Function Settings in CHIRP,
+and the VFO steps 10, 50, 100 and 500 Hz.
 
 ### Added
 - *Power On Delay* (byte `0x9024`, 0.2–3.0 s in steps of 0.2 s),
@@ -13,7 +14,15 @@ Seven settings added in vendor CPS v1.3.x, under Function Settings in CHIRP.
   CPS v1.3.3 as analysed by KM6ZJE (pull request kk7ds/chirp#1776).
   Like all settings, they are only written when edited; an unset value
   (`0xFF`) is kept.
-- `tests/test_function_settings_cps133.py`.
+- VFO *Step Freq* choices 10Hz, 50Hz, 100Hz and 500Hz (index 10-13).
+  The radio's *Step* menu offers them, the vendor CPS v1.3.3 does not.
+  Measured on a radio (firmware 0.29): raw dumps after setting VFO-A to
+  each step differ from a 2.5KHz dump only in byte `0x8013`, which holds
+  10, 11, 12 and 13. With the 10 Hz step the VFO frequency is stored to
+  10 Hz (145.50001 MHz), which the driver already handled. Tested on the
+  radio with the driver: read back correctly, and a step set in CHIRP and
+  uploaded is taken over by the radio.
+- `tests/test_function_settings_cps133.py`, `tests/test_vfo_steps.py`.
 
 ### Changed
 - An integer setting whose stored value lies outside its range is shown
@@ -21,7 +30,8 @@ Seven settings added in vendor CPS v1.3.x, under Function Settings in CHIRP.
   empty. The stored value is kept unless the setting is edited.
 
 ### Known issues
-- The new offsets are not yet measured on a radio.
+- The offsets of the seven function settings are not yet measured on a
+  radio.
 
 ## 0.1.8 — 2026-11-15
 

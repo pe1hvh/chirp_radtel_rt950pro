@@ -24,6 +24,7 @@ Basis: experimentele driver van 2E0NBS (NathanBarguss/Chirp_Radtel-RT-950-Pro @2
 | 0x52/0x57 0x8000, 0x9000, 0xA000, 0xB000, 0xD000 | VFO, functie, DTMF, modulatie | ok | ok |
 | 0x52/0x57 0xC000–0xC09F | 10 zonenamen x 16 bytes (NoodNetOv op 0xC000 … ZoneTen op 0xC090) | ok | ok |
 | 0x52/0x57 0x9026 | Channel Divide: 0 = Zone CH Mode, 1 = All CH Mode (24-10-2026: twee ruwe dumps nadat de CPS elke stand schreef; alleen deze byte verschilde) | ok | ok (0.1.7) |
+| 0x52/0x57 0x8013 (VFO-A byte 19) | Step Freq 10/50/100/500 Hz = 10/11/12/13 (04-12-2026: ruwe dumps na het instellen van elke stap op de radio; alleen deze byte verschilde van een 2.5KHz-dump; de CPS biedt deze stappen niet) | ok | ok (0.1.9) |
 | 0x54/0x58 0x0000 | APRS (128 bytes) | ok | ok met 0x58 (geschreven en teruggelezen); 0x55 geeft GEEN ACK |
 
 0xC800 (zonenamen bij de RT-920) is NIET het adres bij de RT-950 Pro.
