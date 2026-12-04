@@ -1124,7 +1124,8 @@ class VFOSettings:
     freq_band: int
     """Frequency band, 0 VHF or 1 UHF (see ``_VFO_BAND_CHOICES``)."""
     step_freq_index: int
-    """Step index 0-9, 2.5 kHz to 100 kHz (see ``_VFO_STEP_CHOICES``)."""
+    """Step index: 0-9 for 2.5 kHz to 100 kHz, 10-13 for 10, 50, 100 and
+    500 Hz (see ``_VFO_STEP_CHOICES``)."""
     _raw_bytes: bytes = field(default=b"", repr=False, compare=False)
     """The 32-byte VFO entry this object was decoded from (empty when new).
     Written back unchanged by :func:`encode_vfo_section` while the entry
@@ -4819,10 +4820,22 @@ _VFO_STEP_CHOICES = [
     ('25.0KHz', 7),
     ('50.0KHz', 8),
     ('100.0KHz', 9),
+    ('10Hz', 10),
+    ('50Hz', 11),
+    ('100Hz', 12),
+    ('500Hz', 13),
 ]
-"""Step Freq labels of the CPS and the stored index (byte 19, low nibble).
+"""Step Freq labels and the stored index (byte 19, low nibble).
 
+Index 0-9 are the CPS choices, with the CPS labels and in the CPS order.
 Confirmed on a radio: 100.0KHz stores 9, 25.0KHz 7, 12.5KHz 5.
+
+Index 10-13 are the steps 10, 50, 100 and 500 Hz, which the radio's
+*Step* menu offers but the CPS (v1.3.3) does not. Measured on a radio
+(firmware 0.29, 2026-12-04): raw dumps after setting VFO-A to each step on
+the radio differ from a 2.5KHz dump only in byte 19 (radio address 0x8013),
+which holds 10, 11, 12 and 13. With the 10 Hz step the VFO frequency is
+stored to 10 Hz (145.50000 MHz plus one step reads 145.50001).
 """
 _VFO_SCRAMBLE_CHOICES = [('OFF', 0)] + [(f'Scramble {n}', n) for n in range(1, 9)]
 """Scramble labels of the CPS and the stored values 0-8 (byte 16, high nibble)."""
