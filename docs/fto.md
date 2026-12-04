@@ -10,7 +10,7 @@ reference in [`memory-map.md`](memory-map.md) and
 
 | | |
 |---|---|
-| Program | `radtel_rt950pro.py` (single file, 7,188 lines) |
+| Program | `radtel_rt950pro.py` (single file, 7,201 lines) |
 | Version | 0.1.9 (2026-12-04) |
 | Radio | Radtel RT-950 Pro, firmware 0.24 and later (tested on 0.29) |
 | Reference CPS | RT-950PRO_CPS v1.3.3 |
@@ -561,6 +561,16 @@ measured on a radio):
 | `test_editing_a_nibble_setting_changes_only_its_byte` | an edit changes only that byte and keeps its high nibble |
 | `test_editing_a_scan_limit_changes_only_its_word` | 433 MHz writes `B1 01` and nothing else |
 | `test_scan_limit_range_is_validated` | values outside 18–999 MHz are refused |
+
+`tests/test_vfo_steps.py` covers the VFO steps 10, 50, 100 and 500 Hz
+(measured on a radio: VFO-A byte 19, radio address `0x8013`, holds 10–13):
+
+| Test | Checks |
+|---|---|
+| `test_cps_steps_keep_their_index` | the ten CPS steps keep index 0–9 in CPS order; the new ones are 10–13 |
+| `test_measured_step_is_shown` | a stored 10–13 is shown as 10Hz, 50Hz, 100Hz, 500Hz instead of `Unknown (n)` |
+| `test_choosing_a_step_writes_only_its_byte` | choosing a step in CHIRP writes the measured index and changes no other byte |
+| `test_frequency_to_10_hz` | 145.50001 MHz is stored as the digits `1 4 5 5 0 0 0 1`, as on the radio |
 
 `tests/test_check_docstrings.py` checks `tools/check_docstrings.py` and the
 repository itself:
