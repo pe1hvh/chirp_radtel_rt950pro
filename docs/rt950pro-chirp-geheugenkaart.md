@@ -34,7 +34,7 @@ DCS-lijst in de driver: 210 codes; index 1–105 = N, 106–210 = I (polariteit 
 - v1.0.5 (20250916): "channel division" toegevoegd (de instelling *Channel Divide*, byte 0x9026; in CHIRP sinds 0.1.7); v1.2.0 (20251114): zonenamen bewerken + CHIRP-CSV-export; v1.1.0/1.1.1 (okt 2025): CHIRP-CSV-import.
 - v1.2.1 (20251129): kanaalgeheugen van 960 (15 zones x 64) naar 990 (10 zones x 99). Zones bestonden dus al vóór 0.24, alleen als 15 x 64.
 - v1.2.2 (20251203): opslagstructuur gewijzigd; CPS-bestanden van vóór 1.2.2 openen niet meer.
-- v1.3.0 (20260209) en v1.3.3 (20260622): nieuwe instellingen (rx interruption, breathing light, NOAA alarm, backlight, power-on delay, VFO scan range; APRS working channel, channel mute, tx data reporting, beacon pop-up time). Liggen vermoedelijk in de functie-/APRS-blokken; offsets onbekend.
+- v1.3.0 (20260209) en v1.3.3 (20260622): nieuwe instellingen (rx interruption, breathing light, NOAA alarm, backlight, power-on delay, VFO scan range; APRS working channel, channel mute, tx data reporting, beacon pop-up time). Offsets van de eerste zes in het functieblok uit de CPS-analyse van KM6ZJE (pull request kk7ds/chirp#1776, dec 2026): power-on delay 0x9024, rx interruption 0x9045, breathing light 0x9046, NOAA alarm 0x9047, backlight 0x9048, VFO-scanbereik 0x9049–0x904C; in CHIRP sinds 0.1.9, nog niet op een radio gemeten. De vier APRS-instellingen: offsets onbekend.
 
 ## Uit andere bronnen
 - NeonPlug (infamy/NeonPlug PR #197, gemerged 10-10-2026): eerste melding APRS-write 0x58; ACK-wachttijd tot 30 s.

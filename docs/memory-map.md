@@ -42,6 +42,20 @@ setting changes only how the radio presents the channels: Zone CH Mode as
 *n*, so the zones follow each other and empty slots stay empty. The channel
 memory itself is the same in both modes.
 
+**Settings from CPS v1.3.x (`0x9024`, `0x9045–0x904C`)** (ext: vendor CPS
+v1.3.3 as analysed by KM6ZJE; not yet confirmed on a radio). Low nibble
+unless noted:
+
+| Address | Setting (CPS label) | Values |
+|---|---|---|
+| `0x9024` | Power On Delay | 0–14 = 0.2–3.0 s in steps of 0.2 s |
+| `0x9045` | Radio RX Interruption (FM radio interrupted on receive) | 0 Off, 1 On |
+| `0x9046` | Breathing Light | 0 Off, 1 On |
+| `0x9047` | NOAA Alarm | 0 Off, 1 On |
+| `0x9048` | Radio Backlight (backlight while the FM radio plays) | 0 Off, 1 On |
+| `0x9049–0x904A` | VFO Scan Low | 16-bit little-endian, whole MHz, 18–999 |
+| `0x904B–0x904C` | VFO Scan High | 16-bit little-endian, whole MHz, 18–999 |
+
 ## Channel record (32 bytes)
 
 | Offset | Size | Field |

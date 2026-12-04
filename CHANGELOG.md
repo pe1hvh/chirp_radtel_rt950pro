@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.9 — 2026-12-04
+
+Seven settings added in vendor CPS v1.3.x, under Function Settings in CHIRP.
+
+### Added
+- *Power On Delay* (byte `0x9024`, 0.2–3.0 s in steps of 0.2 s),
+  *Radio RX Interruption* (`0x9045`), *Breathing Light* (`0x9046`),
+  *NOAA Alarm* (`0x9047`), *Radio Backlight* (`0x9048`) and the VFO scan
+  range *VFO Scan Low* / *VFO Scan High* (`0x9049–0x904C`, 16-bit
+  little-endian, whole MHz, 18–999). Offsets and encodings from the vendor
+  CPS v1.3.3 as analysed by KM6ZJE (pull request kk7ds/chirp#1776).
+  Like all settings, they are only written when edited; an unset value
+  (`0xFF`) is kept.
+- `tests/test_function_settings_cps133.py`.
+
+### Changed
+- An integer setting whose stored value lies outside its range is shown
+  as the nearest limit; CHIRP used to log an error and show the field
+  empty. The stored value is kept unless the setting is edited.
+
+### Known issues
+- The new offsets are not yet measured on a radio.
+
 ## 0.1.8 — 2026-11-15
 
 Bug fix: channels whose frequency fits none of CHIRP's tuning steps can be
