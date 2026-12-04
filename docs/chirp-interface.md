@@ -9,7 +9,7 @@ in [`memory-map.md`](memory-map.md) and the wire protocol in
 
 | | |
 |---|---|
-| Driver | `radtel_rt950pro.py`, version 0.1.8 (2026-11-15) |
+| Driver | `radtel_rt950pro.py`, version 0.1.9 (2026-12-04) |
 | CHIRP reference | `kk7ds/chirp` at commit `0a9be8e` (2026-10-17), wxPython UI (`chirp/wxui`); the rebuild of the editor after a volatile setting (§7.4) checked at commit `c604141` (2026-10-23) |
 | Radio | Radtel RT-950 Pro, firmware 0.29 (10 zones × 99 channels) |
 
@@ -452,7 +452,7 @@ except Zone Names, which is always present:
 |---|---|---|
 | VFO Profiles | `_build_vfo_group` | per VFO (VFO-A to VFO-C) the fields of the CPS *VFO Mode* screen, with its labels, choices and order: Rx Freq, Rx QT/DQT, Tx QT/DQT, Busy Lockout, Offset Dir, Signalling, Tx Power, Scramble, Bandwidth, Encryption, RxModulation, Freq Band (read-only), Step Freq, Offset Freq |
 | Broadcast/Modulation | `_build_modulation_group` | current FM/AM/SSB channel, work mode, modulation mode, AM/SSB step and RX gain; FM, AM and SSB memories (frequency, name; SSB also bandwidth and beat offset) |
-| Function Settings | `_build_function_group` | the 27 keys of `_FUNCTION_UI` (squelch, VOX, time-out, beeps, display modes, …, Channel Divide) |
+| Function Settings | `_build_function_group` | the 34 keys of `_FUNCTION_UI` (squelch, VOX, time-out, beeps, display modes, …, Power On Delay, Breathing Light, NOAA Alarm, VFO scan range, Channel Divide) |
 | APRS Settings | `_build_aprs_group` | the 11 keys of `_APRS_UI` (enable, GPS, callsign, SSID, priority, custom message, …) |
 | DTMF Settings | `_build_dtmf_group` | own ID, PTT ID mode, code groups 1–5 (of 22) |
 | Zone Names | `_build_zone_group` | ten strings, max. 12 ASCII characters |

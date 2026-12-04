@@ -35,7 +35,7 @@ DCS list in the driver: 210 codes; index 1–105 = N, 106–210 = I (polarity "I
 - v1.0.5 (20250916): "channel division" added (the setting *Channel Divide*, byte 0x9026; in CHIRP since 0.1.7); v1.2.0 (20251114): editing zone names + CHIRP CSV export; v1.1.0/1.1.1 (Oct 2025): CHIRP CSV import.
 - v1.2.1 (20251129): channel memory changed from 960 (15 zones x 64) to 990 (10 zones x 99). So zones already existed before 0.24, only as 15 x 64.
 - v1.2.2 (20251203): storage structure changed; CPS files from before 1.2.2 no longer open.
-- v1.3.0 (20260209) and v1.3.3 (20260622): new settings (rx interruption, breathing light, NOAA alarm, backlight, power-on delay, VFO scan range; APRS working channel, channel mute, tx data reporting, beacon pop-up time). Probably in the function/APRS blocks; offsets unknown.
+- v1.3.0 (20260209) and v1.3.3 (20260622): new settings (rx interruption, breathing light, NOAA alarm, backlight, power-on delay, VFO scan range; APRS working channel, channel mute, tx data reporting, beacon pop-up time). Function-block offsets of the first six from the CPS analysis by KM6ZJE (pull request kk7ds/chirp#1776, Dec 2026): power-on delay 0x9024, rx interruption 0x9045, breathing light 0x9046, NOAA alarm 0x9047, backlight 0x9048, VFO scan range 0x9049–0x904C; in CHIRP since 0.1.9, not yet measured on a radio. The four APRS settings: offsets unknown.
 
 ## From other sources
 - NeonPlug (infamy/NeonPlug PR #197, merged 2026-10-10): first report of APRS write 0x58; ACK wait time up to 30 s.

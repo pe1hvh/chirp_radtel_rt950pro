@@ -4,7 +4,7 @@
 # Copyright (c) 2026 PE1HVH                         (zones, zone names, 990
 #                                                   channels, APRS write, fixes)
 #
-# Version 0.1.8 (see CHANGELOG.md)
+# Version 0.1.9 (see CHANGELOG.md)
 #
 # Licensed under the MIT License; see the LICENSE file for the full text.
 #
@@ -105,7 +105,7 @@ try:
 except ImportError:  # pragma: no cover - pydoc/doc builds without pyserial
     serial = None  # pylint: disable=invalid-name
 
-__version__ = "0.1.8"
+__version__ = "0.1.9"
 """Driver version (semantic versioning); equal to the latest entry in
 ``CHANGELOG.md`` and to the release tag ``v<version>`` on GitHub.
 
@@ -1320,7 +1320,10 @@ def parse_function_section(section: bytes) -> FunctionSettings:
     The block is read as three 32-byte parts; each known byte is mapped to
     a named setting (see the ``_set`` calls for the offsets). Each value is
     the low nibble of its byte (5 bits for ``key*_long``); byte 26 holds
-    ``work_mode_a/b/c`` in bits 1-0, 3-2 and 5-4.
+    ``work_mode_a/b/c`` in bits 1-0, 3-2 and 5-4. ``vfo_scan_low`` and
+    ``vfo_scan_high`` are 16-bit little-endian words in whole MHz (part 3,
+    bytes 9-10 and 11-12, radio addresses 0x9049-0x904C); a word whose two
+    bytes are both 0xFF becomes ``None``.
 
     Args:
         section: Exactly 96 bytes.
@@ -1364,6 +1367,19 @@ def parse_function_section(section: bytes) -> FunctionSettings:
         """
         values[name] = _masked(byte, mask, shift)
 
+    def _set_word(name: str, low: int, high: int) -> None:
+        """Store a 16-bit little-endian word under ``name``.
+
+        Args:
+            name: Setting key in the ``values`` dictionary.
+            low: Raw low byte (the lower radio address).
+            high: Raw high byte (the next radio address).
+        """
+        if low == 0xFF and high == 0xFF:
+            values[name] = None
+        else:
+            values[name] = low | (high << 8)
+
     _set("sql", part1[0])
     _set("save_mode", part1[1])
     _set("vox", part1[2])
@@ -1404,6 +1420,7 @@ def parse_function_section(section: bytes) -> FunctionSettings:
 
     _set("vox_delay", part2[0])
     _set("timer_menu_quit", part2[1])
+    _set("power_on_delay", part2[4])
     _set("weather_channel", part2[5])
     _set("divide_channel", part2[6])
     _set("subaudio_scan_save", part2[7])
@@ -1428,6 +1445,12 @@ def parse_function_section(section: bytes) -> FunctionSettings:
     _set("key7_long", part3[2], mask=0x1F)
     _set("key8_long", part3[3], mask=0x1F)
     _set("key9_long", part3[4], mask=0x1F)
+    _set("radio_rx_interruption", part3[5])
+    _set("breathing_light", part3[6])
+    _set("noaa_alarm", part3[7])
+    _set("radio_backlight", part3[8])
+    _set_word("vfo_scan_low", part3[9], part3[10])
+    _set_word("vfo_scan_high", part3[11], part3[12])
 
     return FunctionSettings(values=values)
 
@@ -1763,6 +1786,9 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
     bits. A value of ``None``, or a key missing from ``settings.values``,
     writes 0xFF over the whole byte. Byte 26 packs ``work_mode_a/b/c``
     (bits 1-0, 3-2, 5-4); it becomes 0xFF if any of the three is ``None``.
+    ``vfo_scan_low`` and ``vfo_scan_high`` are written as 16-bit
+    little-endian words (part 3, bytes 9-10 and 11-12); ``None`` writes
+    0xFF 0xFF.
 
     Args:
         settings: Settings to write; ``None`` leaves ``raw`` as is.
@@ -1807,6 +1833,25 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
             base = current & ~(mask << shift)
         part[index] = base | encoded
 
+    def _set_word(part: memoryview, index: int, key: str) -> None:
+        """Write ``values[key]`` as a 16-bit little-endian word at ``part[index]``.
+
+        ``None`` writes 0xFF to both bytes; otherwise the low byte goes to
+        ``part[index]`` and the high byte to ``part[index + 1]``.
+
+        Args:
+            part: 32-byte view of one third of the function block.
+            index: Byte offset of the low byte within ``part`` (0-30).
+            key: Setting key in ``settings.values``.
+        """
+        value = values.get(key)
+        if value is None:
+            part[index] = 0xFF
+            part[index + 1] = 0xFF
+            return
+        part[index] = int(value) & 0xFF
+        part[index + 1] = (int(value) >> 8) & 0xFF
+
     _set(part1, 0, "sql")
     _set(part1, 1, "save_mode")
     _set(part1, 2, "vox")
@@ -1847,6 +1892,7 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
 
     _set(part2, 0, "vox_delay")
     _set(part2, 1, "timer_menu_quit")
+    _set(part2, 4, "power_on_delay")
     _set(part2, 5, "weather_channel")
     _set(part2, 6, "divide_channel")
     _set(part2, 7, "subaudio_scan_save")
@@ -1871,6 +1917,12 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
     _set(part3, 2, "key7_long", mask=0x1F)
     _set(part3, 3, "key8_long", mask=0x1F)
     _set(part3, 4, "key9_long", mask=0x1F)
+    _set(part3, 5, "radio_rx_interruption")
+    _set(part3, 6, "breathing_light")
+    _set(part3, 7, "noaa_alarm")
+    _set(part3, 8, "radio_backlight")
+    _set_word(part3, 9, "vfo_scan_low")
+    _set_word(part3, 11, "vfo_scan_high")
 
     return bytes(buffer)
 
@@ -2524,6 +2576,7 @@ _FUNCTION_SPECS: Dict[str, SettingSpec] = {
     "rtone": SettingSpec("enum", choices=tuple(range(0, 3))),
     "vox_delay": SettingSpec("int", 0, 9),
     "timer_menu_quit": SettingSpec("int", 0, 9),
+    "power_on_delay": SettingSpec("enum", choices=tuple(range(0, 15))),
     "weather_channel": SettingSpec("enum", choices=tuple(range(0, 10))),
     "divide_channel": SettingSpec(
         "enum", choices=(CHANNEL_DIVIDE_ZONE, CHANNEL_DIVIDE_ALL)),
@@ -2548,6 +2601,12 @@ _FUNCTION_SPECS: Dict[str, SettingSpec] = {
     "key7_long": SettingSpec("enum", choices=tuple(range(0, 32))),
     "key8_long": SettingSpec("enum", choices=tuple(range(0, 32))),
     "key9_long": SettingSpec("enum", choices=tuple(range(0, 32))),
+    "radio_rx_interruption": SettingSpec("bool"),
+    "breathing_light": SettingSpec("bool"),
+    "noaa_alarm": SettingSpec("bool"),
+    "radio_backlight": SettingSpec("bool"),
+    "vfo_scan_low": SettingSpec("int", 18, 999),
+    "vfo_scan_high": SettingSpec("int", 18, 999),
 }
 """Validation rule per function setting, keyed by the names in
 :class:`FunctionSettings`.
@@ -2555,6 +2614,15 @@ _FUNCTION_SPECS: Dict[str, SettingSpec] = {
 ``key_side1_short/long`` are PF1 Short/Long in the CPS (8 functions: Radio,
 Moni, Scan, Search, SOS, Spectrum, BeaconTx, PTTC = 0-7); ``key_side2_*``
 are PF2 (the same without PTTC, 0-6). Confirmed on a radio.
+
+Added in 0.1.9, from the vendor CPS v1.3.3 as analysed by KM6ZJE, not yet
+measured on a radio: ``power_on_delay`` (0x9024, index 0-14 for 0.2-3.0 s
+in steps of 0.2 s), ``radio_rx_interruption`` (0x9045, the FM radio is
+interrupted when a signal is received), ``breathing_light`` (0x9046),
+``noaa_alarm`` (0x9047), ``radio_backlight`` (0x9048, backlight while the
+FM radio plays), all four 0 = Off, 1 = On; ``vfo_scan_low`` and
+``vfo_scan_high`` (0x9049-0x904A and 0x904B-0x904C, 16-bit little-endian,
+VFO scan range in whole MHz, 18-999).
 """
 
 def function_keys() -> Iterable[str]:
@@ -4573,6 +4641,11 @@ _CHANNEL_DIVIDE_CHOICES = [
 """Labels (as in the CPS list *Channel Divide*, in its order) and stored
 values of the function setting ``divide_channel``."""
 
+_POWER_ON_DELAY_CHOICES = [(f"{(index + 1) * 0.2:.1f} s", index) for index in range(15)]
+"""Labels and stored values of the function setting ``power_on_delay``
+(byte 0x9024): index 0-14 for 0.2-3.0 s in steps of 0.2 s, from the vendor
+CPS v1.3.3 as analysed by KM6ZJE; not yet measured on a radio."""
+
 _FUNCTION_UI = {
     'sql': {'label': 'Squelch Level', 'type': 'int', 'min': 0, 'max': 9},
     'save_mode': {'label': 'Battery Save', 'type': 'int', 'min': 0, 'max': 3},
@@ -4644,6 +4717,17 @@ _FUNCTION_UI = {
     },
     'bt_write_switch': {'label': 'Bluetooth Enable', 'type': 'bool'},
     'vox_switch': {'label': 'VOX Enable', 'type': 'bool'},
+    'power_on_delay': {
+        'label': 'Power On Delay',
+        'type': 'enum',
+        'choices': _POWER_ON_DELAY_CHOICES,
+    },
+    'radio_rx_interruption': {'label': 'Radio RX Interruption', 'type': 'bool'},
+    'breathing_light': {'label': 'Breathing Light', 'type': 'bool'},
+    'noaa_alarm': {'label': 'NOAA Alarm', 'type': 'bool'},
+    'radio_backlight': {'label': 'Radio Backlight', 'type': 'bool'},
+    'vfo_scan_low': {'label': 'VFO Scan Low (MHz)', 'type': 'int', 'min': 18, 'max': 999},
+    'vfo_scan_high': {'label': 'VFO Scan High (MHz)', 'type': 'int', 'min': 18, 'max': 999},
     'divide_channel': {
         'label': 'Channel Divide',
         'type': 'enum',
@@ -5420,6 +5504,9 @@ def _apply_vfo_tone(rsetting, vfo, attr):
 def _build_setting_value(meta, current):
     """Create the CHIRP value object described by a UI table entry.
 
+    An ``int`` value outside ``min``-``max`` is shown as the nearest limit;
+    the stored value is only replaced if the setting is edited.
+
     Args:
         meta: Entry from ``_FUNCTION_UI`` or ``_APRS_UI`` with ``type`` and
             its parameters (``min``/``max``, ``choices`` or ``length``).
@@ -5438,6 +5525,9 @@ def _build_setting_value(meta, current):
         minimum = meta.get('min', 0)
         maximum = meta.get('max', minimum)
         active = minimum if current is None else int(current)
+        # CHIRP refuses an initial value outside the range; show the nearest
+        # limit instead. The stored value is kept unless the setting is edited.
+        active = min(max(active, minimum), maximum)
         return RadioSettingValueInteger(minimum, maximum, active)
     if kind == 'enum':
         choices = meta['choices']

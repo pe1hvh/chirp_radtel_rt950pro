@@ -10,8 +10,8 @@ reference in [`memory-map.md`](memory-map.md) and
 
 | | |
 |---|---|
-| Program | `radtel_rt950pro.py` (single file, 7,098 lines) |
-| Version | 0.1.8 (2026-11-15) |
+| Program | `radtel_rt950pro.py` (single file, 7,188 lines) |
+| Version | 0.1.9 (2026-12-04) |
 | Radio | Radtel RT-950 Pro, firmware 0.24 and later (tested on 0.29) |
 | Reference CPS | RT-950PRO_CPS v1.3.3 |
 | Licence | MIT; © 2025 Nathan G. Barguss (2E0NBS), © 2026 PE1HVH |
@@ -545,6 +545,22 @@ radio: byte `0x9026`, 0 Zone CH Mode, 1 All CH Mode):
 | `test_unset_value_shows_zones_and_is_kept` | `0xFF` shows the zones and is kept without an edit |
 | `test_changing_the_setting_switches_view_and_one_byte` | an edit in both directions changes only `0x9026` and switches the view without a reload |
 | `test_all_mode_edit_writes_the_same_slot` | a memory edited in the single list lands in the same zone slot |
+
+`tests/test_function_settings_cps133.py` covers the function settings added
+in 0.1.9 (offsets from the vendor CPS v1.3.3 as analysed by KM6ZJE, not yet
+measured on a radio):
+
+| Test | Checks |
+|---|---|
+| `test_nibble_setting_is_read_from_its_byte` | Power On Delay `0x9024`, Radio RX Interruption `0x9045`, Breathing Light `0x9046`, NOAA Alarm `0x9047`, Radio Backlight `0x9048`: the low nibble is the value |
+| `test_scan_limit_is_a_little_endian_word` | VFO Scan Low `0x9049–0x904A` and High `0x904B–0x904C` are read low byte first, in MHz |
+| `test_unset_scan_limit_is_none_and_kept` | `0xFF 0xFF` is "not set" and written back unchanged |
+| `test_settings_have_the_cps_labels` | the seven settings appear under Function Settings with their CPS labels |
+| `test_power_on_delay_choices` | 15 choices, 0.2–3.0 s in steps of 0.2 s |
+| `test_out_of_range_scan_limit_is_shown_clamped_and_kept` | a stored 0 is shown as 18 MHz without an error and kept without an edit |
+| `test_editing_a_nibble_setting_changes_only_its_byte` | an edit changes only that byte and keeps its high nibble |
+| `test_editing_a_scan_limit_changes_only_its_word` | 433 MHz writes `B1 01` and nothing else |
+| `test_scan_limit_range_is_validated` | values outside 18–999 MHz are refused |
 
 `tests/test_check_docstrings.py` checks `tools/check_docstrings.py` and the
 repository itself:
