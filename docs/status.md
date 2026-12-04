@@ -25,6 +25,7 @@ Base: experimental driver by 2E0NBS (NathanBarguss/Chirp_Radtel-RT-950-Pro @254d
 | 0x52/0x57 0x8000, 0x9000, 0xA000, 0xB000, 0xD000 | VFO, function, DTMF, modulation | ok | ok |
 | 0x52/0x57 0xC000–0xC09F | 10 zone names x 16 bytes (NoodNetOv at 0xC000 … ZoneTen at 0xC090) | ok | ok |
 | 0x52/0x57 0x9026 | Channel Divide: 0 = Zone CH Mode, 1 = All CH Mode (2026-10-24: two raw dumps after the CPS wrote each mode; only this byte differed) | ok | ok (0.1.7) |
+| 0x52/0x57 0x8013 (VFO-A byte 19) | Step Freq 10/50/100/500 Hz = 10/11/12/13 (2026-12-04: raw dumps after setting each step on the radio; only this byte differed from a 2.5KHz dump; the CPS does not offer these steps) | ok | ok (0.1.9) |
 | 0x54/0x58 0x0000 | APRS (128 bytes) | ok | ok with 0x58 (written and read back); 0x55 gets NO ACK |
 
 0xC800 (zone names on the RT-920) is NOT the address on the RT-950 Pro.
