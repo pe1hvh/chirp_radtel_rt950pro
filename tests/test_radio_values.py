@@ -36,8 +36,10 @@ VFO_LABELS = [
 STEP_LABELS = [
     "2.5KHz", "5.0KHz", "6.25KHz", "8.33KHz", "10.0KHz",
     "12.5KHz", "20.0KHz", "25.0KHz", "50.0KHz", "100.0KHz",
+    "10Hz", "50Hz", "100Hz", "500Hz",
 ]
-"""Step Freq choices of the CPS; the radio stores the index (0-9)."""
+"""Step Freq choices: the CPS steps (index 0-9), then the steps 10, 50, 100
+and 500 Hz of the radio's *Step* menu (index 10-13, measured on a radio)."""
 
 
 def _vfo_entry(digits, offset, tones, flags):
@@ -235,11 +237,12 @@ def test_vfo_edit_writes_cps_encoding():
 
 def test_vfo_value_outside_list_is_left_alone():
     """A stored value the CPS does not offer is shown as unknown and kept."""
-    # Offset direction 3, step index 12, power nibble 0xF, CTCSS 101.3 and DCS
-    # index 240 are not offered by the CPS.
+    # Offset direction 3, step index 14, power nibble 0xF, CTCSS 101.3 and DCS
+    # index 240 are not offered by the CPS (step index 14 not by the radio
+    # either).
     odd = bytearray(VFO_B)
     odd[14] = 0x30
-    odd[19] = 0x0C
+    odd[19] = 0x0E
     odd[16] = 0x0F
     odd[8:10] = bytes([0xF5, 0x03])
     odd[10:12] = bytes([0xF0, 0x00])
@@ -247,7 +250,7 @@ def test_vfo_value_outside_list_is_left_alone():
     radio = load(raw)
     items = {s.get_shortname(): s for s in _vfo_items(radio, 1)}
     assert str(items["Offset Dir"].value) == "Unknown (3)"
-    assert str(items["Step Freq"].value) == "Unknown (12)"
+    assert str(items["Step Freq"].value) == "Unknown (14)"
     assert str(items["Rx QT/DQT"].value) == "Unknown (101.3)"
     after = _apply_unchanged(radio)
     assert after[VFO_OFFSET:VFO_OFFSET + 96] == raw[VFO_OFFSET:VFO_OFFSET + 96]

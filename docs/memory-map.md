@@ -88,7 +88,7 @@ written with the CPS (V1.3.3, firmware 0.29) and read back.
 | 16 | 1 | Scramble, Tx Power | high nibble 0 OFF, 1-8 (Scramble 1-8); low nibble 0 High, 1 Middle, 2 Low |
 | 17 | 1 | Bandwidth, Encryption, RxModulation | bit 6: 0 Wide, 1 Narrow; bits 5-4: 0 OFF, 1-3 (Encryption 1-3); bit 0: 0 FM, 1 AM; bit 7 learn FHSS (not shown by the CPS; from the driver source, not confirmed) |
 | 18 | 1 | Freq Band | low nibble 0 VHF, 1 UHF. Read-only in the CPS, which derives it from Rx Freq: VHF below 300 MHz, UHF from 300 MHz (boundary measured with the CPS). The driver sets it the same way when Rx Freq is edited |
-| 19 | 1 | Step Freq | low nibble 0-9: 2.5, 5.0, 6.25, 8.33, 10.0, 12.5, 20.0, 25.0, 50.0, 100.0 kHz |
+| 19 | 1 | Step Freq | low nibble 0-9: 2.5, 5.0, 6.25, 8.33, 10.0, 12.5, 20.0, 25.0, 50.0, 100.0 kHz (CPS); 10-13: 10, 50, 100, 500 Hz (radio menu only; HW) |
 | 20 | 7 | Offset Freq | one decimal digit per byte, 100 Hz units |
 
 Bytes 12, 15 and 27-31 were `0xFF` on the test radio.
