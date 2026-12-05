@@ -10,8 +10,8 @@ reference in [`memory-map.md`](memory-map.md) and
 
 | | |
 |---|---|
-| Program | `radtel_rt950pro.py` (single file, 7,201 lines) |
-| Version | 0.1.9 (2026-12-04) |
+| Program | `radtel_rt950pro.py` (single file, 7,751 lines) |
+| Version | 0.2.0 (2026-12-05) |
 | Radio | Radtel RT-950 Pro, firmware 0.24 and later (tested on 0.29) |
 | Reference CPS | RT-950PRO_CPS v1.3.3 |
 | Licence | MIT; © 2025 Nathan G. Barguss (2E0NBS), © 2026 PE1HVH |
@@ -93,7 +93,7 @@ limit what is written.
 | Must import without CHIRP (pydoc, `docs/build.py`) | `try: from chirp import …` with stand-in classes in the `except` branch; `HAVE_CHIRP` is then `False`; `get_features`, `get_settings`, `get_memory` and `set_memory` raise `RadioError` |
 | Must import without pyserial | `serial = None`; `CloneSerialTransport.open()` then raises `CloneTransportError` |
 | Python ≥ 3.10; CHIRP and pyserial at run time | otherwise standard library only (`dataclasses`, `enum`, `logging`, `random`, `time`, `typing`, `unicodedata`, `pathlib`); imports without CHIRP and pyserial |
-| Code quality | pylint 10/10 (100 characters), pydocstyle Google convention, pydoclint; CHIRP itself uses 79 characters (reformat before a CHIRP PR) |
+| Code quality | pylint 10/10, pydocstyle Google convention, pydoclint; lines at most 79 characters and mypy-clean, as CHIRP's `tox -e style` requires |
 | Documentation | Google-style docstrings for every object, public and private; published by `docs/build.py` |
 
 ### B2. Architecture
@@ -316,7 +316,7 @@ clone.
 |---|---|---|
 | `RT950ProRadio` | `chirp_common.CloneModeRadio` | all behaviour; memories 1–990 |
 | `RT950ProDriver` | `RT950ProRadio` | the registered class (`@directory.register`); empty |
-| `RT950ProZoneRadio` | `RT950ProRadio` | one zone as a sub-device (Zone CH Mode only); maps 1–99 to the parent; no own data, does not call CHIRP's constructor |
+| `RT950ProZoneRadio` | `RT950ProDriver` | one zone as a sub-device (Zone CH Mode only); maps 1–99 to the parent; no own data, does not call CHIRP's constructor |
 
 #### B9.2 State of `RT950ProRadio`
 
@@ -496,7 +496,7 @@ smaller fixes of 0.1.5 (GB2312 cut, DTMF index, function segment):
 | `test_inverted_dcs_reads_as_chirp_reverse_polarity` | radio `I` → CHIRP `R` |
 | `test_chirp_reverse_polarity_is_written_as_inverted` | CHIRP `R` → radio `I` |
 | `test_mixed_tones_are_shown_as_cross_and_written_back` | RX-only and mixed tones as CHIRP `Cross`, written back unchanged (seven cross modes) |
-| `test_features_offer_cross_modes` | `Cross` and CHIRP's cross modes in the features |
+| `test_features_offer_cross_modes` | `Cross` and CHIRP's cross modes except `Tone->` in the features |
 | `test_set_memory_does_not_change_the_callers_memory` | `set_memory` leaves CHIRP's memory unchanged |
 | `test_edited_channel_keeps_high_nibbles_of_bytes_12_and_13` | unused nibbles of an edited channel record kept |
 | `test_settings_apply_writes_only_the_changed_setting` | an apply runs only the callback of the changed setting |
@@ -562,6 +562,19 @@ measured on a radio):
 | `test_editing_a_scan_limit_changes_only_its_word` | 433 MHz writes `B1 01` and nothing else |
 | `test_scan_limit_range_is_validated` | values outside 18–999 MHz are refused |
 
+`tests/test_chirp_requirements.py` covers the changes that CHIRP's own
+driver tests (`tests/test_drivers.py` in CHIRP) require (0.2.0):
+
+| Test | Checks |
+|---|---|
+| `test_leading_space_of_a_name_is_kept` | a leading space in a name is kept, trailing spaces are removed |
+| `test_am_at_low_hf_warns_and_is_stored_as_fm` | AM at 27 MHz gives a warning and is stored as FM |
+| `test_fm_in_airband_warns_and_is_stored_as_am` | FM/NFM at 120 MHz gives a warning and is stored as AM |
+| `test_allowed_modes_give_no_warning` | modes stored as asked give no band warning |
+| `test_zone_devices_have_a_registered_parent` | CHIRP finds the registered driver for every zone sub-device |
+| `test_chirp_copy_has_gplv3_header_and_same_code` | `tools/make_chirp_pr.py` writes only GPLv3 licence text and the code unchanged |
+| `test_chirp_copy_needs_a_header` | a source without a comment header is refused |
+
 `tests/test_vfo_steps.py` covers the VFO steps 10, 50, 100 and 500 Hz
 (measured on a radio: VFO-A byte 19, radio address `0x8013`, holds 10–13):
 
@@ -584,6 +597,8 @@ repository itself:
 | `test_unreadable_file_is_reported_not_raised` | a file that is not UTF-8 is reported, not a traceback |
 
 Tools: `tools/make_sample_image.py` (sample `.img`),
+`tools/make_chirp_pr.py` (driver with GPLv3 header and test image into a
+CHIRP checkout),
 `tools/find_zone_names.py` (read-only scan of unread address ranges; found
 `0xC000`), `tools/raw_dump.py` (read-only dump of the clone image,
 XOR-decoded, without the driver's encoders), `tools/ident_dump.py`

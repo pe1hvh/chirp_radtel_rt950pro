@@ -2,9 +2,10 @@
 #
 # Copyright (c) 2025 Nathan G. Barguss - 2E0NBS   (original driver)
 # Copyright (c) 2026 PE1HVH                         (zones, zone names, 990
-#                                                   channels, APRS write, fixes)
+#                                                   channels, APRS write,
+#                                                   fixes)
 #
-# Version 0.1.9 (see CHANGELOG.md)
+# Version 0.2.0 (see CHANGELOG.md)
 #
 # Licensed under the MIT License; see the LICENSE file for the full text.
 #
@@ -22,7 +23,8 @@ firmware 0.24 and later).
 Memory layout (confirmed on hardware):
 
     0x0000-0x7BBF  990 channels x 32 bytes = 10 zones x 99 channels
-    0x7BC0-0x7FFF  unused; kept verbatim in the image, never written to the radio
+    0x7BC0-0x7FFF  unused; kept verbatim in the image, never written to
+                   the radio
     0x8000         VFO A/B/C            (0x100 bytes, 96 used)
     0x9000         function settings    (0x100 bytes, 96 used)
     0xA000         DTMF settings        (0x200 bytes, 384 used)
@@ -98,14 +100,15 @@ import unicodedata
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import (
+    Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple)
 
 try:
     import serial
 except ImportError:  # pragma: no cover - pydoc/doc builds without pyserial
     serial = None  # pylint: disable=invalid-name
 
-__version__ = "0.1.9"
+__version__ = "0.2.0"
 """Driver version (semantic versioning); equal to the latest entry in
 ``CHANGELOG.md`` and to the release tag ``v<version>`` on GitHub.
 
@@ -557,7 +560,11 @@ class ToneSetting:
 
         if self.mode is ToneMode.OFF:
             result = b"\x00\x00"
-        elif self.mode is ToneMode.DCS and self.dcs_code is not None and self.dcs_polarity:
+        elif (
+            self.mode is ToneMode.DCS
+            and self.dcs_code is not None
+            and self.dcs_polarity
+        ):
             token = f"D{self.dcs_code:03}{self.dcs_polarity.upper()}"
             try:
                 index = _DCS_CODES.index(token)
@@ -619,6 +626,7 @@ class ToneSetting:
         object.__setattr__(setting, "_original_state", setting._state_tuple())
         return setting
 
+
 class PowerLevel(Enum):
     """Transmit power as stored in the low nibble of channel byte 14."""
 
@@ -628,6 +636,7 @@ class PowerLevel(Enum):
     """Medium power (stored value 1)."""
     LOW = 2
     """Low power (stored value 2)."""
+
 
 class Bandwidth(Enum):
     """FM channel bandwidth (bit 6 of the channel flags byte).
@@ -641,6 +650,7 @@ class Bandwidth(Enum):
     WIDE = 1
     """Wide FM, 25 kHz; stored as bit 6 = 0."""
 
+
 class Modulation(Enum):
     """Receive modulation (bit 0 of the channel flags byte)."""
 
@@ -648,6 +658,7 @@ class Modulation(Enum):
     """Frequency modulation; stored as bit 0 = 0."""
     AM = 1
     """Amplitude modulation, e.g. airband; stored as bit 0 = 1."""
+
 
 @dataclass(slots=True)
 class ChannelRecord:
@@ -709,13 +720,16 @@ class ChannelRecord:
     Returned unchanged by :meth:`to_bytes` while the record is not edited,
     so unknown bits survive a read/write cycle.
     """
-    _original_state: Optional[tuple] = field(default=None, repr=False, compare=False)
+    _original_state: Optional[tuple] = field(
+        default=None, repr=False, compare=False)
     """Result of ``_state_tuple()`` when the record was decoded or last
     encoded, or ``None`` for a new record; used to detect an edit.
     """
 
     @classmethod
-    def from_bytes(cls, data: bytes, *, logger: Optional[logging.Logger] = None) -> "ChannelRecord":
+    def from_bytes(
+        cls, data: bytes, *, logger: Optional[logging.Logger] = None
+    ) -> "ChannelRecord":
         """Parse a raw 32-byte channel record.
 
         A power nibble above 2 is decoded as LOW; the raw bytes are kept, so
@@ -745,7 +759,8 @@ class ChannelRecord:
         flags = data[15]
         learn_fhss = bool(flags & 0x80)
         # Radio uses bit6: 1 = NARROW, 0 = WIDE
-        bandwidth = Bandwidth.NARROW if ((flags >> 6) & 0x01) else Bandwidth.WIDE
+        bandwidth = Bandwidth.NARROW if (
+            (flags >> 6) & 0x01) else Bandwidth.WIDE
         encryption = (flags >> 4) & 0x03
         busy_lockout = bool(flags & 0x08)
         scan_add = bool(flags & 0x04)
@@ -798,7 +813,10 @@ class ChannelRecord:
         logger = logger or LOG
 
         current_state = self._state_tuple()
-        if self._original_state is not None and current_state == self._original_state:
+        if (
+            self._original_state is not None
+            and current_state == self._original_state
+        ):
             if self._raw_bytes:
                 return self._raw_bytes
 
@@ -867,6 +885,7 @@ class ChannelRecord:
             self.name,
         )
 
+
 def _decode_frequency(raw: bytes) -> Optional[int]:
     """Decode a channel frequency field.
 
@@ -898,6 +917,7 @@ def _decode_frequency(raw: bytes) -> Optional[int]:
         value = value * 100 + chunk
     return value * 10
 
+
 def _encode_frequency(hz: Optional[int]) -> bytes:
     """Encode a frequency into the four-byte channel format.
 
@@ -928,6 +948,7 @@ def _encode_frequency(hz: Optional[int]) -> bytes:
         out.append((high << 4) | low)
     return bytes(out)
 
+
 def _decode_fhss_code(raw: bytes) -> Optional[str]:
     """Decode the FHSS code field.
 
@@ -954,6 +975,7 @@ def _decode_fhss_code(raw: bytes) -> Optional[str]:
         parts.append(digits[byte & 0x0F])
     return "".join(parts)
 
+
 def _encode_fhss_code(code: Optional[str]) -> bytes:
     """Encode an FHSS code into its four-byte field.
 
@@ -979,6 +1001,7 @@ def _encode_fhss_code(code: Optional[str]) -> bytes:
     buf[0] = (digits.index(token[4]) << 4) | digits.index(token[5])
     return bytes(buf)
 
+
 def _decode_name(raw: bytes, logger: logging.Logger) -> str:
     """Decode a channel name.
 
@@ -1003,8 +1026,10 @@ def _decode_name(raw: bytes, logger: logging.Logger) -> str:
         return data.decode("gb2312")
     except UnicodeDecodeError:
         name = data.decode("gb2312", errors="replace")
-        logger.warning("Channel name contained invalid GB2312 bytes: %s", data.hex())
+        logger.warning(
+            "Channel name contained invalid GB2312 bytes: %s", data.hex())
         return name
+
 
 def _encode_name(name: str, logger: logging.Logger) -> bytes:
     """Encode a channel name into the 12-byte GB2312 field.
@@ -1030,7 +1055,8 @@ def _encode_name(name: str, logger: logging.Logger) -> bytes:
         working.encode("gb2312")
     except UnicodeEncodeError:
         normalised = unicodedata.normalize("NFKD", working)
-        ascii_only = normalised.encode("ascii", errors="ignore").decode("ascii")
+        ascii_only = normalised.encode(
+            "ascii", errors="ignore").decode("ascii")
         if not ascii_only:
             ascii_only = normalised.encode("gb2312", errors="ignore").decode(
                 "gb2312", errors="ignore"
@@ -1047,7 +1073,8 @@ def _encode_name(name: str, logger: logging.Logger) -> bytes:
             char_bytes = char.encode("gb2312")
         except UnicodeEncodeError:
             logger.warning(
-                "Dropping character '%s' from channel name '%s' during encoding",
+                "Dropping character '%s' from channel name '%s' during "
+                "encoding",
                 char,
                 name,
             )
@@ -1070,6 +1097,7 @@ _DTMF_DIGITS = "0123456789ABCD*#"
 
 0xFF terminates a sequence.
 """
+
 
 @dataclass(slots=True)
 class VFOSettings:
@@ -1131,7 +1159,8 @@ class VFOSettings:
     Written back unchanged by :func:`encode_vfo_section` while the entry
     is not edited.
     """
-    _original_state: Optional[tuple] = field(default=None, repr=False, compare=False)
+    _original_state: Optional[tuple] = field(
+        default=None, repr=False, compare=False)
     """Result of ``_state_tuple()`` when the entry was decoded or last
     encoded, or ``None`` when new; used to detect an edit.
     """
@@ -1161,6 +1190,7 @@ class VFOSettings:
             self.step_freq_index,
         )
 
+
 @dataclass(slots=True)
 class FunctionSettings:
     """Function settings from the 96-byte block at 0x9000.
@@ -1173,6 +1203,7 @@ class FunctionSettings:
     """Setting name to raw integer value; ``None`` means the byte was 0xFF (not
     set).
     """
+
 
 @dataclass(slots=True)
 class DTMFSettings:
@@ -1191,6 +1222,7 @@ class DTMFSettings:
     """Raw "last time stop" value, or ``None``."""
     code_groups: List[str]
     """The 22 code groups, up to 6 symbols each."""
+
 
 @dataclass(slots=True)
 class ModulationChannelEntry:
@@ -1216,9 +1248,13 @@ class ModulationChannelEntry:
     ssb_name: str
     """SSB memory name."""
 
+
 @dataclass(slots=True)
 class ModulationSettings:
-    """Contents of the modulation blocks (parameters at 0xB000, names at 0xD000)."""
+    """Contents of the modulation blocks.
+
+    Parameters at 0xB000, names at 0xD000.
+    """
 
     fm_current_channel: Optional[int]
     """Selected FM memory, 0-14, or ``None``."""
@@ -1241,6 +1277,7 @@ class ModulationSettings:
     channels: List[ModulationChannelEntry]
     """The 16 :class:`ModulationChannelEntry` items."""
 
+
 @dataclass(slots=True)
 class APRSSettings:
     """APRS settings from the separate 128-byte APRS space.
@@ -1249,8 +1286,9 @@ class APRSSettings:
     ``_APRS_SPECS`` (e.g. ``"call_sign"``, ``"ssid"``, ``"altitude"``).
     """
 
-    fields: Dict[str, Optional[object]] = field(default_factory=dict)
+    fields: Dict[str, Any] = field(default_factory=dict)
     """Setting name to value (int or str); ``None`` means not set."""
+
 
 def parse_vfo_section(section: bytes) -> List[VFOSettings]:
     """Decode the VFO block into VFO entries.
@@ -1275,7 +1313,7 @@ def parse_vfo_section(section: bytes) -> List[VFOSettings]:
         raise ValueError("VFO section must be a multiple of 32 bytes")
     entries: List[VFOSettings] = []
     for offset in range(0, len(section), 32):
-        chunk = section[offset : offset + 32]
+        chunk = section[offset: offset + 32]
         rx_hz = _decode_vfo_frequency(chunk[0:8])
         rx_tone = ToneSetting.from_bytes(bytes(chunk[8:10]))
         tx_tone = ToneSetting.from_bytes(bytes(chunk[10:12]))
@@ -1287,7 +1325,8 @@ def parse_vfo_section(section: bytes) -> List[VFOSettings]:
         scrambler = (chunk[16] >> 4) & 0x0F
         learn_fhss = bool((chunk[17] >> 7) & 0x01)
         # Radio uses bit6: 1 = NARROW, 0 = WIDE
-        bandwidth = Bandwidth.NARROW if ((chunk[17] >> 6) & 0x01) else Bandwidth.WIDE
+        bandwidth = Bandwidth.NARROW if (
+            (chunk[17] >> 6) & 0x01) else Bandwidth.WIDE
         encryption = (chunk[17] >> 4) & 0x03
         rx_modulation = Modulation.AM if (chunk[17] & 0x01) else Modulation.FM
         freq_band = chunk[18] & 0x0F
@@ -1314,6 +1353,7 @@ def parse_vfo_section(section: bytes) -> List[VFOSettings]:
         entry._original_state = entry._state_tuple()
         entries.append(entry)
     return entries
+
 
 def parse_function_section(section: bytes) -> FunctionSettings:
     """Decode the 96-byte function block.
@@ -1351,7 +1391,8 @@ def parse_function_section(section: bytes) -> FunctionSettings:
             shift: Number of bits to shift right before masking.
 
         Returns:
-            Optional[int]: ``(byte >> shift) & mask``, or ``None`` if ``byte`` is 0xFF.
+            Optional[int]: ``(byte >> shift) & mask``, or ``None`` if ``byte``
+            is 0xFF.
         """
         if byte == 0xFF:
             return None
@@ -1455,6 +1496,7 @@ def parse_function_section(section: bytes) -> FunctionSettings:
 
     return FunctionSettings(values=values)
 
+
 def parse_dtmf_section(section: bytes) -> DTMFSettings:
     """Decode the 384-byte DTMF block.
 
@@ -1478,7 +1520,8 @@ def parse_dtmf_section(section: bytes) -> DTMFSettings:
     last_stop = info[8] & 0x0F if info[8] != 0xFF else None
     code_groups: List[str] = []
     for offset in range(0, len(groups), 16):
-        code_groups.append(_decode_dtmf_sequence(groups[offset : offset + 16], max_len=6))
+        code_groups.append(_decode_dtmf_sequence(
+            groups[offset: offset + 16], max_len=6))
     return DTMFSettings(
         current_id=current_id,
         ptt_id_mode=ptt_id,
@@ -1487,7 +1530,10 @@ def parse_dtmf_section(section: bytes) -> DTMFSettings:
         code_groups=code_groups,
     )
 
-def parse_modulation_sections(mod_block: bytes, name_block: bytes) -> ModulationSettings:
+
+def parse_modulation_sections(
+    mod_block: bytes, name_block: bytes
+) -> ModulationSettings:
     """Decode the modulation parameter and name blocks.
 
     Parameter block layout (offsets in bytes):
@@ -1525,10 +1571,12 @@ def parse_modulation_sections(mod_block: bytes, name_block: bytes) -> Modulation
 
         Args:
             value: Raw byte value from the modulation parameter block.
-            modulus: Number of valid values; the result is wrapped into ``0..modulus-1``.
+            modulus: Number of valid values; the result is wrapped into
+                ``0..modulus-1``.
 
         Returns:
-            Optional[int]: ``value % modulus``, or ``None`` if ``value`` is 0xFF.
+            Optional[int]: ``value % modulus``, or ``None`` if ``value`` is
+            0xFF.
         """
         if value == 0xFF:
             return None
@@ -1537,7 +1585,8 @@ def parse_modulation_sections(mod_block: bytes, name_block: bytes) -> Modulation
     fm_freqs = [_decode_le_uint16(mod_block, idx * 2) for idx in range(16)]
     fm_current = _optional(mod_block[32], 15)
     work_mode = _optional(mod_block[33], 2)
-    am_freqs = [_decode_le_uint16(mod_block, 34 + idx * 2) for idx in range(16)]
+    am_freqs = [_decode_le_uint16(mod_block, 34 + idx * 2)
+                for idx in range(16)]
     am_current = _optional(mod_block[66], 15)
     modulation_mode = _optional(mod_block[67], 5)
     am_rx_gain = _optional(mod_block[68], 37)
@@ -1555,8 +1604,10 @@ def parse_modulation_sections(mod_block: bytes, name_block: bytes) -> Modulation
     ssb_rx_gain = _optional(mod_block[152], 37)
 
     fm_names = [_decode_gb2312(name_block, idx * 16) for idx in range(16)]
-    am_names = [_decode_gb2312(name_block, 256 + idx * 16) for idx in range(16)]
-    ssb_names = [_decode_gb2312(name_block, 512 + idx * 16) for idx in range(16)]
+    am_names = [_decode_gb2312(name_block, 256 + idx * 16)
+                for idx in range(16)]
+    ssb_names = [_decode_gb2312(name_block, 512 + idx * 16)
+                 for idx in range(16)]
 
     def _scale_freq(value: int) -> Optional[int]:
         """Convert a stored 10 kHz-unit value to Hz; 0 and 0xFFFF mean empty.
@@ -1583,9 +1634,13 @@ def parse_modulation_sections(mod_block: bytes, name_block: bytes) -> Modulation
                 am_name=am_names[idx],
                 ssb_frequency=ssb_freq,
                 ssb_bandwidth=(
-                    None if ssb_bandwidths[idx] in (0, 0xFF) else int(ssb_bandwidths[idx])
+                    None
+                    if ssb_bandwidths[idx] in (0, 0xFF)
+                    else int(ssb_bandwidths[idx])
                 ),
-                ssb_beat_offset=ssb_offsets[idx] if ssb_freq is not None else None,
+                ssb_beat_offset=(
+                    ssb_offsets[idx] if ssb_freq is not None else None
+                ),
                 ssb_name=ssb_names[idx],
             )
         )
@@ -1602,6 +1657,7 @@ def parse_modulation_sections(mod_block: bytes, name_block: bytes) -> Modulation
         ssb_rx_gain=ssb_rx_gain,
         channels=channels,
     )
+
 
 def parse_aprs_section(section: bytes) -> APRSSettings:
     """Decode the 128-byte APRS block.
@@ -1627,10 +1683,12 @@ def parse_aprs_section(section: bytes) -> APRSSettings:
     if len(section) != 128:
         raise ValueError("APRS section must be 128 bytes")
     data = section
-    fields: Dict[str, Optional[object]] = {}
+    fields: Dict[str, Any] = {}
 
     def _set(name: str, idx: int, mask: int = 0x0F) -> None:
-        """Store the masked byte at ``idx`` under ``name``; 0xFF gives ``None``.
+        """Store the masked byte at ``idx`` under ``name``.
+
+        A byte of 0xFF gives ``None``.
 
         Args:
             name: Field key in the ``fields`` dictionary.
@@ -1663,9 +1721,12 @@ def parse_aprs_section(section: bytes) -> APRSSettings:
         fields["east_west"] = None
     else:
         fields["east_west"] = 0 if east_byte == 0x57 else 1
-    fields["longitude_minute"] = None if data[12] == 0xFF else min(59, data[12])
-    fields["longitude_degree"] = None if data[13] == 0xFF else min(180, data[13])
-    fields["longitude_second"] = None if data[14] == 0xFF else min(59, data[14])
+    fields["longitude_minute"] = None if data[12] == 0xFF else min(
+        59, data[12])
+    fields["longitude_degree"] = None if data[13] == 0xFF else min(
+        180, data[13])
+    fields["longitude_second"] = None if data[14] == 0xFF else min(
+        59, data[14])
     alt_bytes = data[15:17]
     if all(b == 0xFF for b in alt_bytes):
         fields["altitude"] = None
@@ -1706,7 +1767,10 @@ def parse_aprs_section(section: bytes) -> APRSSettings:
 # Encoding helpers
 # ---------------------------------------------------------------------------
 
-def encode_vfo_section(vfos: Optional[List[VFOSettings]], raw: Optional[bytes]) -> bytes:
+
+def encode_vfo_section(
+    vfos: Optional[List[VFOSettings]], raw: Optional[bytes]
+) -> bytes:
     """Encode VFO entries into the 96-byte VFO block.
 
     Unchanged entries are copied back verbatim. Changed entries are written
@@ -1738,10 +1802,11 @@ def encode_vfo_section(vfos: Optional[List[VFOSettings]], raw: Optional[bytes]) 
             and current_state == entry._original_state
             and entry._raw_bytes
         ):
-            mv[start : start + 32] = entry._raw_bytes
+            mv[start: start + 32] = entry._raw_bytes
             continue
         source = (
-            entry._raw_bytes if len(entry._raw_bytes) == 32 else bytes(mv[start : start + 32])
+            entry._raw_bytes if len(entry._raw_bytes) == 32 else bytes(
+                mv[start: start + 32])
         )
         chunk = bytearray(source)
         if entry.rx_hz is not None:
@@ -1756,8 +1821,10 @@ def encode_vfo_section(vfos: Optional[List[VFOSettings]], raw: Optional[bytes]) 
             | ((entry.offset_direction & 0x03) << 4)
             | (entry.signalling_group & 0x0F)
         )
-        chunk[16] = ((entry.scrambler & 0x0F) << 4) | (entry.tx_power.value & 0x0F)
-        flags = 0 if chunk[17] == 0xFF else chunk[17] & ~(0x80 | 0x40 | 0x30 | 0x01)
+        chunk[16] = ((entry.scrambler & 0x0F) << 4) | (
+            entry.tx_power.value & 0x0F)
+        flags = 0 if chunk[17] == 0xFF else chunk[17] & ~(
+            0x80 | 0x40 | 0x30 | 0x01)
         if entry.learn_fhss:
             flags |= 0x80
         # Radio uses bit6: 1 = NARROW, 0 = WIDE
@@ -1774,12 +1841,15 @@ def encode_vfo_section(vfos: Optional[List[VFOSettings]], raw: Optional[bytes]) 
         if entry.offset_hz is not None:
             chunk[20:27] = _encode_offset_frequency(entry.offset_hz)
         encoded = bytes(chunk)
-        mv[start : start + 32] = encoded
+        mv[start: start + 32] = encoded
         entry._raw_bytes = encoded
         entry._original_state = entry._state_tuple()
     return bytes(buffer)
 
-def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[bytes]) -> bytes:
+
+def encode_function_section(
+    settings: Optional[FunctionSettings], raw: Optional[bytes]
+) -> bytes:
     """Encode function settings into the 96-byte function block.
 
     Only the bits of each field are replaced; other bits in the same byte
@@ -1809,11 +1879,17 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
     part3 = memoryview(buffer)[64:96]
     values = settings.values
 
-    def _set(part: memoryview, index: int, key: str, mask: int = 0x0F, shift: int = 0) -> None:
+    def _set(
+        part: memoryview,
+        index: int,
+        key: str,
+        mask: int = 0x0F,
+        shift: int = 0,
+    ) -> None:
         """Write ``values[key]`` into ``part[index]`` under ``mask``/``shift``.
 
-        ``None`` writes 0xFF; otherwise bits outside ``mask << shift`` are kept,
-        except that a 0xFF byte is treated as 0.
+        ``None`` writes 0xFF; otherwise bits outside ``mask << shift`` are
+        kept, except that a 0xFF byte is treated as 0.
 
         Args:
             part: 32-byte view of one third of the function block.
@@ -1835,7 +1911,7 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
         part[index] = base | encoded
 
     def _set_word(part: memoryview, index: int, key: str) -> None:
-        """Write ``values[key]`` as a 16-bit little-endian word at ``part[index]``.
+        """Write ``values[key]`` as a 16-bit little-endian word.
 
         ``None`` writes 0xFF to both bytes; otherwise the low byte goes to
         ``part[index]`` and the high byte to ``part[index + 1]``.
@@ -1881,11 +1957,12 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
     a = values.get("work_mode_a")
     b = values.get("work_mode_b")
     c = values.get("work_mode_c")
-    if any(v is None for v in (a, b, c)):
+    if a is None or b is None or c is None:
         part1[26] = 0xFF
     else:
         preserved = 0 if part1[26] == 0xFF else part1[26] & 0xC0
-        part1[26] = preserved | ((int(c) & 0x03) << 4) | ((int(b) & 0x03) << 2) | (int(a) & 0x03)
+        part1[26] = preserved | ((int(c) & 0x03) << 4) | (
+            (int(b) & 0x03) << 2) | (int(a) & 0x03)
     _set(part1, 27, "lock_keyboard")
     _set(part1, 28, "power_on_message")
     _set(part1, 29, "bt_write_switch")
@@ -1927,7 +2004,10 @@ def encode_function_section(settings: Optional[FunctionSettings], raw: Optional[
 
     return bytes(buffer)
 
-def encode_dtmf_section(settings: Optional[DTMFSettings], raw: Optional[bytes]) -> bytes:
+
+def encode_dtmf_section(
+    settings: Optional[DTMFSettings], raw: Optional[bytes]
+) -> bytes:
     """Encode DTMF settings into the 384-byte DTMF block.
 
     The own ID and code groups are rewritten only when their text changed,
@@ -1961,7 +2041,8 @@ def encode_dtmf_section(settings: Optional[DTMFSettings], raw: Optional[bytes]) 
 
         Args:
             index: Byte offset within the 32-byte DTMF info area (6, 7 or 8).
-            value: Value for the low nibble; the high nibble is kept unless 0xFF.
+            value: Value for the low nibble; the high nibble is kept unless
+                0xFF.
         """
         if value is None:
             info[index] = 0xFF
@@ -1976,17 +2057,19 @@ def encode_dtmf_section(settings: Optional[DTMFSettings], raw: Optional[bytes]) 
 
     for idx in range(22):
         start = idx * 16
-        seq = settings.code_groups[idx] if idx < len(settings.code_groups) else ""
+        seq = settings.code_groups[idx] if idx < len(
+            settings.code_groups) else ""
         encoded = _encode_dtmf_sequence(seq, 6)
-        chunk = bytearray(groups[start : start + 16])
+        chunk = bytearray(groups[start: start + 16])
         raw_sequence = _decode_dtmf_sequence(bytes(chunk[:16]), max_len=6)
         if seq == raw_sequence:
             continue
         chunk[0:6] = encoded
         chunk[6:16] = b"\xFF" * 10
-        groups[start : start + 16] = chunk
+        groups[start: start + 16] = chunk
 
     return bytes(buffer)
+
 
 def encode_modulation_sections(
     settings: Optional[ModulationSettings],
@@ -2014,10 +2097,12 @@ def encode_modulation_sections(
         name block.
     """
     params = (
-        bytearray(params_raw) if params_raw and len(params_raw) == 256 else bytearray(b"\xff" * 256)
+        bytearray(params_raw) if params_raw and len(
+            params_raw) == 256 else bytearray(b"\xff" * 256)
     )
     names = (
-        bytearray(names_raw) if names_raw and len(names_raw) == 768 else bytearray(b"\xff" * 768)
+        bytearray(names_raw) if names_raw and len(
+            names_raw) == 768 else bytearray(b"\xff" * 768)
     )
     if settings is None:
         return bytes(params), bytes(names)
@@ -2032,8 +2117,8 @@ def encode_modulation_sections(
             value: Frequency in Hz, or ``None``.
 
         Returns:
-            bytes: Two bytes, LE uint16 of ``value / 10000`` rounded and clamped
-            to 0-0xFFFF.
+            bytes: Two bytes, LE uint16 of ``value / 10000`` rounded and
+            clamped to 0-0xFFFF.
         """
         if value is None or value <= 0:
             return b'\x00\x00'
@@ -2043,37 +2128,44 @@ def encode_modulation_sections(
     for idx, channel in enumerate(channels):
         old = stored.channels[idx]
         if channel.fm_frequency != old.fm_frequency:
-            params[idx * 2 : idx * 2 + 2] = _encode_freq(channel.fm_frequency)
+            params[idx * 2: idx * 2 + 2] = _encode_freq(channel.fm_frequency)
         if channel.am_frequency != old.am_frequency:
-            params[34 + idx * 2 : 36 + idx * 2] = _encode_freq(channel.am_frequency)
+            params[34 + idx * 2: 36 + idx *
+                   2] = _encode_freq(channel.am_frequency)
         base = 69 + idx * 5
         if channel.ssb_frequency != old.ssb_frequency:
-            params[base : base + 2] = _encode_freq(channel.ssb_frequency)
+            params[base: base + 2] = _encode_freq(channel.ssb_frequency)
         if channel.ssb_bandwidth != old.ssb_bandwidth:
-            params[base + 2] = 0 if channel.ssb_bandwidth is None else channel.ssb_bandwidth & 0xFF
+            params[base + 2] = (
+                0
+                if channel.ssb_bandwidth is None
+                else channel.ssb_bandwidth & 0xFF
+            )
         if channel.ssb_beat_offset != old.ssb_beat_offset:
             beat_value = (
                 0
                 if channel.ssb_beat_offset is None
                 else max(-32768, min(32767, int(channel.ssb_beat_offset)))
             )
-            params[base + 3 : base + 5] = _encode_le_int16(beat_value)
+            params[base + 3: base + 5] = _encode_le_int16(beat_value)
 
-        for table, new_name, old_name in ((0, channel.fm_name, old.fm_name),
-                                          (256, channel.am_name, old.am_name),
-                                          (512, channel.ssb_name, old.ssb_name)):
+        for table, new_name, old_name in (
+            (0, channel.fm_name, old.fm_name),
+            (256, channel.am_name, old.am_name),
+            (512, channel.ssb_name, old.ssb_name),
+        ):
             if new_name.rstrip('\x00') != old_name.rstrip('\x00'):
                 offset = table + idx * 16
-                names[offset : offset + 16] = _encode_gb2312(new_name, 16)
+                names[offset: offset + 16] = _encode_gb2312(new_name, 16)
 
     for idx in range(len(channels), 16):
-        params[idx * 2 : idx * 2 + 2] = b"\xFF\xFF"
-        params[34 + idx * 2 : 34 + idx * 2 + 2] = b"\xFF\xFF"
+        params[idx * 2: idx * 2 + 2] = b"\xFF\xFF"
+        params[34 + idx * 2: 34 + idx * 2 + 2] = b"\xFF\xFF"
         base = 69 + idx * 5
-        params[base : base + 5] = b"\xFF" * 5
-        names[idx * 16 : idx * 16 + 16] = b"\xFF" * 16
-        names[256 + idx * 16 : 256 + idx * 16 + 16] = b"\xFF" * 16
-        names[512 + idx * 16 : 512 + idx * 16 + 16] = b"\xFF" * 16
+        params[base: base + 5] = b"\xFF" * 5
+        names[idx * 16: idx * 16 + 16] = b"\xFF" * 16
+        names[256 + idx * 16: 256 + idx * 16 + 16] = b"\xFF" * 16
+        names[512 + idx * 16: 512 + idx * 16 + 16] = b"\xFF" * 16
 
     for index, attr in ((32, 'fm_current_channel'), (33, 'work_mode'),
                         (66, 'am_current_channel'), (67, 'modulation_mode'),
@@ -2086,7 +2178,10 @@ def encode_modulation_sections(
 
     return bytes(params), bytes(names)
 
-def encode_aprs_section(settings: Optional[APRSSettings], raw: Optional[bytes]) -> bytes:
+
+def encode_aprs_section(
+    settings: Optional[APRSSettings], raw: Optional[bytes]
+) -> bytes:
     """Encode APRS settings into the 128-byte APRS block.
 
     Every field is only changed when its value differs from what
@@ -2114,7 +2209,9 @@ def encode_aprs_section(settings: Optional[APRSSettings], raw: Optional[bytes]) 
     stored = parse_aprs_section(bytes(data)).fields
 
     def _edited(key: str) -> bool:
-        """Return whether ``fields[key]`` differs from the value decoded from ``raw``.
+        """Return whether ``fields[key]`` differs from its decoded value.
+
+        The decoded value is the one read from ``raw``.
 
         Args:
             key: Field key in ``settings.fields``.
@@ -2125,7 +2222,9 @@ def encode_aprs_section(settings: Optional[APRSSettings], raw: Optional[bytes]) 
         return fields.get(key) != stored.get(key)
 
     def _set(idx: int, key: str, mask: int = 0x0F) -> None:
-        """Write ``fields[key]`` at ``idx`` under ``mask``; ``None`` writes 0xFF.
+        """Write ``fields[key]`` at ``idx`` under ``mask``.
+
+        ``None`` writes 0xFF.
 
         Args:
             idx: Byte offset within the 128-byte APRS block.
@@ -2154,10 +2253,16 @@ def encode_aprs_section(settings: Optional[APRSSettings], raw: Optional[bytes]) 
 
     if _edited("north_south"):
         north = fields.get("north_south")
-        data[7] = 0xFF if north is None else (0x4E if int(north) == 0 else 0x53)
-    for idx, key, limit in ((8, "latitude_minute", 59), (9, "latitude_degree", 90),
-                            (10, "latitude_second", 59), (12, "longitude_minute", 59),
-                            (13, "longitude_degree", 180), (14, "longitude_second", 59)):
+        data[7] = 0xFF if north is None else (
+            0x4E if int(north) == 0 else 0x53)
+    for idx, key, limit in (
+        (8, "latitude_minute", 59),
+        (9, "latitude_degree", 90),
+        (10, "latitude_second", 59),
+        (12, "longitude_minute", 59),
+        (13, "longitude_degree", 180),
+        (14, "longitude_second", 59),
+    ):
         if _edited(key):
             data[idx] = _encode_optional_bounded(fields.get(key), limit)
     if _edited("east_west"):
@@ -2228,9 +2333,11 @@ def encode_aprs_section(settings: Optional[APRSSettings], raw: Optional[bytes]) 
 
     return bytes(data)
 
+
 # ---------------------------------------------------------------------------
 # Decode helpers
 # ---------------------------------------------------------------------------
+
 
 def _decode_vfo_frequency(digits: bytes) -> Optional[int]:
     """Decode an 8-byte VFO frequency (one decimal digit per byte).
@@ -2251,6 +2358,7 @@ def _decode_vfo_frequency(digits: bytes) -> Optional[int]:
     mhz = value / 100000.0
     return int(round(mhz * 1_000_000))
 
+
 def _decode_offset_frequency(digits: bytes) -> Optional[int]:
     """Decode a 7-byte VFO offset (one decimal digit per byte).
 
@@ -2268,6 +2376,7 @@ def _decode_offset_frequency(digits: bytes) -> Optional[int]:
     value = int("".join(str(b) for b in digits))
     mhz = value / 10000.0
     return int(round(mhz * 1_000_000))
+
 
 def _decode_dtmf_sequence(data: bytes, *, max_len: int = 5) -> str:
     """Decode a DTMF sequence stored as indexes into ``_DTMF_DIGITS``.
@@ -2288,6 +2397,7 @@ def _decode_dtmf_sequence(data: bytes, *, max_len: int = 5) -> str:
             sequence.append(_DTMF_DIGITS[byte])
     return "".join(sequence)
 
+
 def _decode_le_uint16(buffer: bytes, offset: int) -> int:
     """Read an unsigned little-endian 16-bit value at ``offset``.
 
@@ -2298,7 +2408,8 @@ def _decode_le_uint16(buffer: bytes, offset: int) -> int:
     Returns:
         int: The value, 0-65535.
     """
-    return int.from_bytes(buffer[offset : offset + 2], "little")
+    return int.from_bytes(buffer[offset: offset + 2], "little")
+
 
 def _decode_le_int16(buffer: bytes, offset: int) -> int:
     """Read a signed little-endian 16-bit value at ``offset``.
@@ -2310,7 +2421,8 @@ def _decode_le_int16(buffer: bytes, offset: int) -> int:
     Returns:
         int: The value, -32768 to 32767.
     """
-    return int.from_bytes(buffer[offset : offset + 2], "little", signed=True)
+    return int.from_bytes(buffer[offset: offset + 2], "little", signed=True)
+
 
 def _decode_gb2312(buffer: bytes, offset: int, max_len: int = 12) -> str:
     """Decode a GB2312 string of at most ``max_len`` bytes.
@@ -2338,7 +2450,7 @@ def _decode_gb2312(buffer: bytes, offset: int, max_len: int = 12) -> str:
             and consumed + 1 < max_len
             and (offset + consumed + 1) < buf_len
         ):
-            data.extend(buffer[offset + consumed : offset + consumed + 2])
+            data.extend(buffer[offset + consumed: offset + consumed + 2])
             consumed += 2
         else:
             data.append(byte)
@@ -2346,6 +2458,7 @@ def _decode_gb2312(buffer: bytes, offset: int, max_len: int = 12) -> str:
     if not data:
         return ""
     return bytes(data).decode("gb2312", errors="replace").strip()
+
 
 def _decode_ascii(buffer: bytes, offset: int, max_len: int) -> str:
     """Decode an ASCII string of at most ``max_len`` bytes.
@@ -2368,11 +2481,16 @@ def _decode_ascii(buffer: bytes, offset: int, max_len: int) -> str:
         length += 1
     if length == 0:
         return ""
-    return buffer[offset : offset + length].decode("ascii", errors="ignore").strip()
+    return (
+        buffer[offset: offset + length]
+        .decode("ascii", errors="ignore")
+        .strip()
+    )
 
 # ---------------------------------------------------------------------------
 # Encode helper utilities
 # ---------------------------------------------------------------------------
+
 
 def _encode_vfo_frequency(hz: Optional[int]) -> bytes:
     """Encode a frequency into 8 VFO digit bytes (MHz with five decimals).
@@ -2390,6 +2508,7 @@ def _encode_vfo_frequency(hz: Optional[int]) -> bytes:
     digits = digits[:8].rjust(8, "0")
     return bytes(int(ch) for ch in digits)
 
+
 def _encode_offset_frequency(hz: Optional[int]) -> bytes:
     """Encode an offset into 7 VFO digit bytes (MHz with four decimals).
 
@@ -2404,6 +2523,7 @@ def _encode_offset_frequency(hz: Optional[int]) -> bytes:
     value = int(round((hz / 1_000_000.0) * 10000))
     digits = f"{value:07d}"
     return bytes(int(ch) for ch in digits)
+
 
 def _encode_dtmf_sequence(seq: str, max_len: int) -> bytes:
     """Encode DTMF symbols as indexes into ``_DTMF_DIGITS``.
@@ -2429,6 +2549,7 @@ def _encode_dtmf_sequence(seq: str, max_len: int) -> bytes:
         out[idx] = pos
     return bytes(out)
 
+
 def _encode_le_uint16(value: int) -> bytes:
     """Encode a value as unsigned little-endian 16-bit; negatives become 0.
 
@@ -2440,6 +2561,7 @@ def _encode_le_uint16(value: int) -> bytes:
     """
     return int(max(0, value)).to_bytes(2, "little", signed=False)
 
+
 def _encode_le_int16(value: int) -> bytes:
     """Encode a value as signed little-endian 16-bit.
 
@@ -2450,6 +2572,7 @@ def _encode_le_int16(value: int) -> bytes:
         bytes: Two bytes, low byte first (two's complement).
     """
     return int(value).to_bytes(2, "little", signed=True)
+
 
 def _encode_gb2312(text: Optional[str], max_len: int) -> bytes:
     """Encode text as GB2312 into a fixed-length field.
@@ -2474,6 +2597,7 @@ def _encode_gb2312(text: Optional[str], max_len: int) -> bytes:
         encoded += char_bytes
     return bytes(encoded) + b"\xFF" * (max_len - len(encoded))
 
+
 def _encode_ascii(text: Optional[str], length: int) -> bytes:
     """Encode text as ASCII into a fixed-length field.
 
@@ -2489,7 +2613,8 @@ def _encode_ascii(text: Optional[str], length: int) -> bytes:
     encoded = text.encode("ascii", errors="ignore")[:length]
     return encoded + b"\xFF" * (length - len(encoded))
 
-def _encode_optional_bounded(value: Optional[object], maximum: int) -> int:
+
+def _encode_optional_bounded(value: Any, maximum: int) -> int:
     """Encode an optional value as one byte, capped at ``maximum``.
 
     Args:
@@ -2511,6 +2636,7 @@ def _encode_optional_bounded(value: Optional[object], maximum: int) -> int:
 class SettingsError(ValueError):
     """Raised when a setting is given a value outside its allowed range."""
 
+
 @dataclass(frozen=True)
 class SettingSpec:
     """Validation rule for one setting."""
@@ -2529,6 +2655,7 @@ class SettingSpec:
 # ---------------------------------------------------------------------------
 # Function block helpers ----------------------------------------------------
 # ---------------------------------------------------------------------------
+
 
 CHANNEL_DIVIDE_ZONE = 0
 """Value of the function setting ``divide_channel`` (byte 0x9026) for the
@@ -2626,6 +2753,7 @@ FM radio plays), all four 0 = Off, 1 = On; ``vfo_scan_low`` and
 VFO scan range in whole MHz, 18-999).
 """
 
+
 def function_keys() -> Iterable[str]:
     """List the names of all function settings.
 
@@ -2634,6 +2762,7 @@ def function_keys() -> Iterable[str]:
         :func:`set_function_value`.
     """
     return _FUNCTION_SPECS.keys()
+
 
 def _coerce_bool(value) -> int:
     """Convert ``True``/``False``/0/1 to 0 or 1.
@@ -2652,6 +2781,7 @@ def _coerce_bool(value) -> int:
     if value in (0, 1):
         return int(value)
     raise SettingsError("Boolean setting expects True/False or 0/1")
+
 
 def _validate(spec: SettingSpec, value) -> int:
     """Check ``value`` against ``spec`` and return the value to store.
@@ -2674,15 +2804,19 @@ def _validate(spec: SettingSpec, value) -> int:
         raise SettingsError("Setting expects integer value")
     if spec.kind == "int":
         if spec.min_value is not None and value < spec.min_value:
-            raise SettingsError(f"Value {value} below minimum {spec.min_value}")
+            raise SettingsError(
+                f"Value {value} below minimum {spec.min_value}")
         if spec.max_value is not None and value > spec.max_value:
-            raise SettingsError(f"Value {value} above maximum {spec.max_value}")
+            raise SettingsError(
+                f"Value {value} above maximum {spec.max_value}")
         return value
     if spec.kind == "enum":
         if spec.choices is not None and value not in spec.choices:
-            raise SettingsError(f"Value {value} not in allowed choices {tuple(spec.choices)}")
+            raise SettingsError(
+                f"Value {value} not in allowed choices {tuple(spec.choices)}")
         return value
     raise SettingsError(f"Unsupported setting kind {spec.kind}")
+
 
 def get_function_value(settings: FunctionSettings, key: str):
     """Read one function setting.
@@ -2708,6 +2842,7 @@ def get_function_value(settings: FunctionSettings, key: str):
         return bool(value)
     return value
 
+
 def set_function_value(settings: FunctionSettings, key: str, value) -> None:
     """Validate and store one function setting.
 
@@ -2732,6 +2867,7 @@ def set_function_value(settings: FunctionSettings, key: str, value) -> None:
 # ---------------------------------------------------------------------------
 # APRS helpers --------------------------------------------------------------
 # ---------------------------------------------------------------------------
+
 
 _APRS_SPECS: Dict[str, SettingSpec] = {
     "aprs_switch": SettingSpec("bool"),
@@ -2768,9 +2904,13 @@ _APRS_SPECS: Dict[str, SettingSpec] = {
     "aprs_forward_routing": SettingSpec("enum", choices=tuple(range(0, 6))),
     "aprs_wait_forward": SettingSpec("int", 0, 9),
     "custom_routing_one": SettingSpec("string", max_length=6),
-    "custom_routing_one_ssid": SettingSpec("enum", choices=tuple(range(0, 16))),
+    "custom_routing_one_ssid": SettingSpec(
+        "enum", choices=tuple(range(0, 16))
+    ),
     "custom_routing_two": SettingSpec("string", max_length=6),
-    "custom_routing_two_ssid": SettingSpec("enum", choices=tuple(range(0, 16))),
+    "custom_routing_two_ssid": SettingSpec(
+        "enum", choices=tuple(range(0, 16))
+    ),
     "send_custom_messages": SettingSpec("bool"),
     "custom_messages": SettingSpec("string", max_length=40),
 }
@@ -2784,6 +2924,7 @@ rest follows the CPS list order). ``radio_symbol`` is the index of CPS
 UserDefined = 0-4; 0 and 4 confirmed on a radio).
 """
 
+
 def aprs_keys() -> Iterable[str]:
     """List the names of all APRS settings.
 
@@ -2792,6 +2933,7 @@ def aprs_keys() -> Iterable[str]:
         :func:`set_aprs_value`.
     """
     return _APRS_SPECS.keys()
+
 
 def get_aprs_value(settings: APRSSettings, key: str):
     """Read one APRS setting.
@@ -2817,6 +2959,7 @@ def get_aprs_value(settings: APRSSettings, key: str):
         return bool(value)
     return value
 
+
 def set_aprs_value(settings: APRSSettings, key: str, value) -> None:
     """Validate and store one APRS setting.
 
@@ -2840,7 +2983,8 @@ def set_aprs_value(settings: APRSSettings, key: str, value) -> None:
             raise SettingsError("String setting expects str value")
         if spec.max_length is not None and len(value) > spec.max_length:
             raise SettingsError(
-                f"String '{value}' longer than allowed {spec.max_length} characters"
+                f"String '{value}' longer than allowed "
+                f"{spec.max_length} characters"
             )
         settings.fields[key] = value
         return
@@ -2851,8 +2995,10 @@ def set_aprs_value(settings: APRSSettings, key: str, value) -> None:
 # DTMF helpers --------------------------------------------------------------
 # ---------------------------------------------------------------------------
 
+
 _ALLOWED_DTMF = set("0123456789ABCD*#")
 """Characters accepted in DTMF IDs and code groups."""
+
 
 def _validate_dtmf_string(value: str, max_len: int) -> str:
     """Check a DTMF string and return it stripped.
@@ -2872,10 +3018,12 @@ def _validate_dtmf_string(value: str, max_len: int) -> str:
         raise SettingsError("DTMF sequence must be a string")
     filtered = value.strip()
     if len(filtered) > max_len:
-        raise SettingsError(f"DTMF value '{value}' exceeds {max_len} characters")
+        raise SettingsError(
+            f"DTMF value '{value}' exceeds {max_len} characters")
     if not all(ch in _ALLOWED_DTMF for ch in filtered):
         raise SettingsError("DTMF value contains invalid characters")
     return filtered
+
 
 def get_dtmf_current_id(settings: DTMFSettings) -> str:
     """Return the radio's own DTMF ID.
@@ -2887,6 +3035,7 @@ def get_dtmf_current_id(settings: DTMFSettings) -> str:
         str: The own ID as DTMF symbols (up to 5).
     """
     return settings.current_id
+
 
 def set_dtmf_current_id(settings: DTMFSettings, value: str) -> None:
     """Set the radio's own DTMF ID (up to 5 symbols).
@@ -2900,6 +3049,7 @@ def set_dtmf_current_id(settings: DTMFSettings, value: str) -> None:
     """
     settings.current_id = _validate_dtmf_string(value, 5)
 
+
 def get_dtmf_ptt_mode(settings: DTMFSettings) -> Optional[int]:
     """Return the PTT ID mode (0 off, 1 BOT, 2 EOT, 3 both), or ``None``.
 
@@ -2910,6 +3060,7 @@ def get_dtmf_ptt_mode(settings: DTMFSettings) -> Optional[int]:
         Optional[int]: The mode, or ``None`` if not set.
     """
     return settings.ptt_id_mode
+
 
 def set_dtmf_ptt_mode(settings: DTMFSettings, value: Optional[int]) -> None:
     """Set the PTT ID mode.
@@ -2927,6 +3078,7 @@ def set_dtmf_ptt_mode(settings: DTMFSettings, value: Optional[int]) -> None:
     if value not in (0, 1, 2, 3):
         raise SettingsError("DTMF PTT mode must be 0-3")
     settings.ptt_id_mode = value
+
 
 def get_dtmf_code_group(settings: DTMFSettings, index: int) -> str:
     """Return DTMF code group ``index`` (0-based).
@@ -2946,7 +3098,10 @@ def get_dtmf_code_group(settings: DTMFSettings, index: int) -> str:
         raise IndexError(index)
     return settings.code_groups[index]
 
-def set_dtmf_code_group(settings: DTMFSettings, index: int, value: str) -> None:
+
+def set_dtmf_code_group(
+    settings: DTMFSettings, index: int, value: str
+) -> None:
     """Set DTMF code group ``index`` (0-based, up to 6 symbols).
 
     Args:
@@ -3042,6 +3197,7 @@ KNOWN_SEGMENT_BYTES = (
 )
 """Total size of all segments after the channel segment."""
 
+
 def _decode_zone_name(raw: bytes) -> str:
     """Decode one 16-byte zone-name slot as ASCII up to the first 0x00/0xFF.
 
@@ -3069,7 +3225,8 @@ def parse_zone_names(segment: bytes) -> List[str]:
         list[str]: Ten names; ``""`` means no name is set.
     """
     return [
-        _decode_zone_name(segment[i * ZONE_NAME_STRIDE : (i + 1) * ZONE_NAME_STRIDE])
+        _decode_zone_name(
+            segment[i * ZONE_NAME_STRIDE: (i + 1) * ZONE_NAME_STRIDE])
         for i in range(ZONE_COUNT)
     ]
 
@@ -3094,15 +3251,15 @@ def encode_zone_names(names: Optional[List[str]], raw: bytes) -> bytes:
         return bytes(data)
     for i, name in enumerate(names[:ZONE_COUNT]):
         start = i * ZONE_NAME_STRIDE
-        if name == _decode_zone_name(data[start : start + ZONE_NAME_STRIDE]):
+        if name == _decode_zone_name(data[start: start + ZONE_NAME_STRIDE]):
             continue
         encoded = name.encode("ascii", errors="ignore")[:ZONE_NAME_LENGTH]
-        old = bytes(data[start : start + ZONE_NAME_STRIDE])
+        old = bytes(data[start: start + ZONE_NAME_STRIDE])
         # keep the padding byte the radio already uses for this slot
         used = len(old.rstrip(b"\x00\xFF"))
         pad = 0x00 if used < len(old) and old[used] == 0x00 else 0xFF
         width = max(ZONE_NAME_LENGTH, used)
-        data[start : start + width] = encoded.ljust(width, bytes([pad]))
+        data[start: start + width] = encoded.ljust(width, bytes([pad]))
     return bytes(data)
 
 
@@ -3117,9 +3274,10 @@ def _chunk(iterable: Sequence[int], size: int) -> Iterable[bytes]:
         bytes: The next chunk of exactly ``size`` bytes.
     """
     for i in range(0, len(iterable), size):
-        chunk = iterable[i : i + size]
+        chunk = iterable[i: i + size]
         if len(chunk) == size:
             yield bytes(chunk)
+
 
 @dataclass
 class RadioImage:
@@ -3188,7 +3346,8 @@ class RadioImage:
             try:
                 record = ChannelRecord.from_bytes(chunk, logger=logger)
             except ValueError as exc:
-                raise ValueError(f"Failed to decode channel {index}: {exc}") from exc
+                raise ValueError(
+                    f"Failed to decode channel {index}: {exc}") from exc
             channels.append(record)
 
         offset = CHANNEL_SECTION_BYTES
@@ -3199,26 +3358,34 @@ class RadioImage:
         aprs: Optional[APRSSettings] = None
 
         if len(blob) >= offset + VFO_SEGMENT_BYTES:
-            vfo_segment = bytes(blob[offset : offset + VFO_SEGMENT_BYTES])
+            vfo_segment = bytes(blob[offset: offset + VFO_SEGMENT_BYTES])
             vfo = parse_vfo_section(vfo_segment[:VFO_DATA_BYTES])
         offset += VFO_SEGMENT_BYTES
 
         if len(blob) >= offset + FUNCTION_SEGMENT_BYTES:
-            function_segment = bytes(blob[offset : offset + FUNCTION_SEGMENT_BYTES])
-            function = parse_function_section(function_segment[:FUNCTION_DATA_BYTES])
+            function_segment = bytes(
+                blob[offset: offset + FUNCTION_SEGMENT_BYTES])
+            function = parse_function_section(
+                function_segment[:FUNCTION_DATA_BYTES])
         offset += FUNCTION_SEGMENT_BYTES
 
         if len(blob) >= offset + DTMF_SEGMENT_BYTES:
-            dtmf_segment = bytes(blob[offset : offset + DTMF_SEGMENT_BYTES])
+            dtmf_segment = bytes(blob[offset: offset + DTMF_SEGMENT_BYTES])
             dtmf = parse_dtmf_section(dtmf_segment[:DTMF_DATA_BYTES])
         offset += DTMF_SEGMENT_BYTES
 
-        if len(blob) >= offset + MODULATION_PARAM_SEGMENT_BYTES + MODULATION_NAME_SEGMENT_BYTES:
-            params_segment = bytes(blob[offset : offset + MODULATION_PARAM_SEGMENT_BYTES])
+        if (
+            len(blob)
+            >= offset
+            + MODULATION_PARAM_SEGMENT_BYTES
+            + MODULATION_NAME_SEGMENT_BYTES
+        ):
+            params_segment = bytes(
+                blob[offset: offset + MODULATION_PARAM_SEGMENT_BYTES])
             names_segment = bytes(
                 blob[
                     offset
-                    + MODULATION_PARAM_SEGMENT_BYTES : offset
+                    + MODULATION_PARAM_SEGMENT_BYTES: offset
                     + MODULATION_PARAM_SEGMENT_BYTES
                     + MODULATION_NAME_SEGMENT_BYTES
                 ]
@@ -3227,16 +3394,19 @@ class RadioImage:
                 params_segment[:MODULATION_PARAM_DATA_BYTES],
                 names_segment[:MODULATION_NAME_SEGMENT_BYTES],
             )
-        offset += MODULATION_PARAM_SEGMENT_BYTES + MODULATION_NAME_SEGMENT_BYTES
+        offset += (
+            MODULATION_PARAM_SEGMENT_BYTES + MODULATION_NAME_SEGMENT_BYTES
+        )
 
         if len(blob) >= offset + APRS_SEGMENT_BYTES:
-            aprs_data = bytes(blob[offset : offset + APRS_SEGMENT_BYTES])
+            aprs_data = bytes(blob[offset: offset + APRS_SEGMENT_BYTES])
             aprs = parse_aprs_section(aprs_data[:APRS_SEGMENT_BYTES])
         offset += APRS_SEGMENT_BYTES
 
         zone_names: Optional[List[str]] = None
         if len(blob) >= offset + ZONE_NAME_SEGMENT_BYTES:
-            zone_names = parse_zone_names(bytes(blob[offset : offset + ZONE_NAME_SEGMENT_BYTES]))
+            zone_names = parse_zone_names(
+                bytes(blob[offset: offset + ZONE_NAME_SEGMENT_BYTES]))
 
         remainder = bytes(blob[CHANNEL_SECTION_BYTES:])
         channel_extra = bytes(blob[CHANNEL_DATA_BYTES:CHANNEL_SECTION_BYTES])
@@ -3274,7 +3444,8 @@ class RadioImage:
         try:
             data = path.read_bytes()
         except OSError as exc:
-            raise ValueError(f"Unable to read image file {path}: {exc}") from exc
+            raise ValueError(
+                f"Unable to read image file {path}: {exc}") from exc
         return cls.from_bytes(data, logger=logger)
 
     def to_bytes(self, *, logger: Optional[logging.Logger] = None) -> bytes:
@@ -3299,7 +3470,8 @@ class RadioImage:
         logger = logger or CHANNEL_LOG
         if len(self.channels) != CHANNEL_COUNT:
             raise ValueError(
-                f"Image must contain {CHANNEL_COUNT} channels; has {len(self.channels)}"
+                f"Image must contain {CHANNEL_COUNT} channels; "
+                f"has {len(self.channels)}"
             )
 
         tail = bytearray(self.remainder)
@@ -3308,33 +3480,37 @@ class RadioImage:
 
         offset = 0
 
-        vfo_segment = bytearray(tail[offset : offset + VFO_SEGMENT_BYTES])
-        vfo_encoded = encode_vfo_section(self.vfo, bytes(vfo_segment[:VFO_DATA_BYTES]))
+        vfo_segment = bytearray(tail[offset: offset + VFO_SEGMENT_BYTES])
+        vfo_encoded = encode_vfo_section(
+            self.vfo, bytes(vfo_segment[:VFO_DATA_BYTES]))
         vfo_segment[:VFO_DATA_BYTES] = vfo_encoded
-        tail[offset : offset + VFO_SEGMENT_BYTES] = vfo_segment
+        tail[offset: offset + VFO_SEGMENT_BYTES] = vfo_segment
         offset += VFO_SEGMENT_BYTES
 
-        function_segment = bytearray(tail[offset : offset + FUNCTION_SEGMENT_BYTES])
+        function_segment = bytearray(
+            tail[offset: offset + FUNCTION_SEGMENT_BYTES])
         function_encoded = encode_function_section(
             self.function, bytes(function_segment[:FUNCTION_DATA_BYTES])
         )
         function_segment[:FUNCTION_DATA_BYTES] = function_encoded
-        tail[offset : offset + FUNCTION_SEGMENT_BYTES] = function_segment
+        tail[offset: offset + FUNCTION_SEGMENT_BYTES] = function_segment
         offset += FUNCTION_SEGMENT_BYTES
 
-        dtmf_segment = bytearray(tail[offset : offset + DTMF_SEGMENT_BYTES])
-        dtmf_encoded = encode_dtmf_section(self.dtmf, bytes(dtmf_segment[:DTMF_DATA_BYTES]))
+        dtmf_segment = bytearray(tail[offset: offset + DTMF_SEGMENT_BYTES])
+        dtmf_encoded = encode_dtmf_section(
+            self.dtmf, bytes(dtmf_segment[:DTMF_DATA_BYTES]))
         dtmf_segment[:DTMF_DATA_BYTES] = dtmf_encoded
-        tail[offset : offset + DTMF_SEGMENT_BYTES] = dtmf_segment
+        tail[offset: offset + DTMF_SEGMENT_BYTES] = dtmf_segment
         offset += DTMF_SEGMENT_BYTES
 
         params_offset = offset
         names_offset = params_offset + MODULATION_PARAM_SEGMENT_BYTES
 
         params_segment = bytearray(
-            tail[params_offset : params_offset + MODULATION_PARAM_SEGMENT_BYTES]
+            tail[params_offset: params_offset + MODULATION_PARAM_SEGMENT_BYTES]
         )
-        names_segment = bytearray(tail[names_offset : names_offset + MODULATION_NAME_SEGMENT_BYTES])
+        names_segment = bytearray(
+            tail[names_offset: names_offset + MODULATION_NAME_SEGMENT_BYTES])
         params_raw = bytes(params_segment[:MODULATION_PARAM_DATA_BYTES])
         names_raw = bytes(names_segment[:MODULATION_NAME_SEGMENT_BYTES])
         mod_params, mod_names = encode_modulation_sections(
@@ -3342,27 +3518,32 @@ class RadioImage:
         )
         params_segment[:MODULATION_PARAM_DATA_BYTES] = mod_params
         names_segment[:MODULATION_NAME_SEGMENT_BYTES] = mod_names
-        tail[params_offset : params_offset + MODULATION_PARAM_SEGMENT_BYTES] = params_segment
-        tail[names_offset : names_offset + MODULATION_NAME_SEGMENT_BYTES] = names_segment
+        tail[params_offset: params_offset +
+             MODULATION_PARAM_SEGMENT_BYTES] = params_segment
+        tail[names_offset: names_offset +
+             MODULATION_NAME_SEGMENT_BYTES] = names_segment
         offset = names_offset + MODULATION_NAME_SEGMENT_BYTES
 
-        aprs_segment = bytearray(tail[offset : offset + APRS_SEGMENT_BYTES])
+        aprs_segment = bytearray(tail[offset: offset + APRS_SEGMENT_BYTES])
         aprs_encoded = encode_aprs_section(self.aprs, bytes(aprs_segment))
-        tail[offset : offset + APRS_SEGMENT_BYTES] = aprs_encoded
+        tail[offset: offset + APRS_SEGMENT_BYTES] = aprs_encoded
         offset += APRS_SEGMENT_BYTES
 
-        zone_segment = bytes(tail[offset : offset + ZONE_NAME_SEGMENT_BYTES])
-        tail[offset : offset + ZONE_NAME_SEGMENT_BYTES] = encode_zone_names(
+        zone_segment = bytes(tail[offset: offset + ZONE_NAME_SEGMENT_BYTES])
+        tail[offset: offset + ZONE_NAME_SEGMENT_BYTES] = encode_zone_names(
             self.zone_names, zone_segment
         )
 
         buffer = bytearray(CHANNEL_SECTION_BYTES + len(tail))
-        extra = bytes(self.channel_extra[: CHANNEL_SECTION_BYTES - CHANNEL_DATA_BYTES])
-        extra = extra.ljust(CHANNEL_SECTION_BYTES - CHANNEL_DATA_BYTES, b"\xFF")
+        extra = bytes(
+            self.channel_extra[: CHANNEL_SECTION_BYTES - CHANNEL_DATA_BYTES])
+        extra = extra.ljust(CHANNEL_SECTION_BYTES -
+                            CHANNEL_DATA_BYTES, b"\xFF")
         buffer[CHANNEL_DATA_BYTES:CHANNEL_SECTION_BYTES] = extra
         for index, channel in enumerate(self.channels):
             start = index * CHANNEL_SIZE
-            buffer[start : start + CHANNEL_SIZE] = channel.to_bytes(logger=logger)
+            buffer[start: start +
+                   CHANNEL_SIZE] = channel.to_bytes(logger=logger)
 
         buffer[CHANNEL_SECTION_BYTES:] = tail
         return bytes(buffer)
@@ -3373,7 +3554,11 @@ class RadioImage:
         Returns:
             list[int]: Indexes of empty channels.
         """
-        return [idx for idx, channel in enumerate(self.channels) if channel.rx_hz is None]
+        return [
+            idx
+            for idx, channel in enumerate(self.channels)
+            if channel.rx_hz is None
+        ]
 
     def iter_populated_channels(self) -> Iterable[tuple[int, ChannelRecord]]:
         """Iterate over channels that have a receive frequency.
@@ -3385,7 +3570,9 @@ class RadioImage:
             if channel.rx_hz is not None:
                 yield index, channel
 
-    def save(self, path: Path, *, logger: Optional[logging.Logger] = None) -> None:
+    def save(
+        self, path: Path, *, logger: Optional[logging.Logger] = None
+    ) -> None:
         """Write the image to a file.
 
         Args:
@@ -3399,7 +3586,8 @@ class RadioImage:
         try:
             path.write_bytes(data)
         except OSError as exc:
-            raise ValueError(f"Unable to write image file {path}: {exc}") from exc
+            raise ValueError(
+                f"Unable to write image file {path}: {exc}") from exc
 
 
 # ===========================================================================
@@ -3459,6 +3647,7 @@ class CloneSegment:
     length: int
     """Length in bytes; a multiple of ``READ_BLOCK``."""
 
+
 DEFAULT_SEGMENTS: Tuple[CloneSegment, ...] = (
     CloneSegment(0x52, 0x57, 0x0000, 0x8000),
     CloneSegment(0x52, 0x57, 0x8000, 0x0100),
@@ -3487,6 +3676,7 @@ class CloneTransportError(RuntimeError):
     data.
     """
 
+
 @dataclass(slots=True)
 class CloneSerialConfig:
     """Settings for opening the programming cable's serial port."""
@@ -3499,6 +3689,7 @@ class CloneSerialConfig:
     """Read timeout in seconds (raised to at least 3 s)."""
     write_timeout: float = 1.0
     """Write timeout in seconds (raised to at least 3 s)."""
+
 
 class CloneSerialTransport:
     """The RT-950 Pro serial clone protocol.
@@ -3537,7 +3728,8 @@ class CloneSerialTransport:
                 one for reproducible tests.
         """
         self.serial = serial_port
-        """The open port or CHIRP pipe; its timeouts are raised to at least 3 s."""
+        """The open port or CHIRP pipe; its timeouts are raised to at least
+        3 s."""
         self.logger = logger or logging.getLogger(__name__ + ".transport")
         """Logger for protocol tracing (debug level: commands, addresses)."""
         # Enforce sensible minimums to avoid premature timeouts during clone.
@@ -3556,7 +3748,8 @@ class CloneSerialTransport:
         except Exception:  # pylint: disable=broad-exception-caught
             self.serial.write_timeout = 3.0
         self._rng = rng or random.Random()
-        """Random source for the 25-byte ``SEND`` frame that selects the key."""
+        """Random source for the 25-byte ``SEND`` frame that selects the
+        key."""
         self._xor_key: Optional[bytearray] = None
         """4-byte XOR key chosen during :meth:`handshake`; ``None`` before."""
         self._model: Optional[str] = None
@@ -3628,7 +3821,10 @@ class CloneSerialTransport:
 
     @property
     def model(self) -> Optional[str]:
-        """Model string reported during the handshake, or ``None`` before it."""
+        """Model string reported during the handshake.
+
+        ``None`` before the handshake.
+        """
         return self._model
 
     def close(self) -> None:
@@ -3636,7 +3832,8 @@ class CloneSerialTransport:
         try:
             self.serial.close()
         # Closing must never raise during cleanup.
-        except Exception:  # pragma: no cover  # pylint: disable=broad-exception-caught
+        # pylint: disable-next=broad-exception-caught
+        except Exception:  # pragma: no cover
             pass
 
     def handshake(self) -> str:
@@ -3667,7 +3864,8 @@ class CloneSerialTransport:
         model_raw = self._read_exact(12)
         self._model = model_raw.decode("ascii", errors="ignore").strip("\x00 ")
         if not self._model:
-            raise CloneTransportError("Radio did not return a model identifier")
+            raise CloneTransportError(
+                "Radio did not return a model identifier")
         self.logger.debug("Radio model reported as %s", self._model)
 
         frame, key = self._build_encryption_frame()
@@ -3678,7 +3876,9 @@ class CloneSerialTransport:
         self.logger.debug("Negotiated XOR key: %s", key.hex())
         return self._model
 
-    def read_clone(self, *, segments: Sequence[CloneSegment] | None = None) -> bytes:
+    def read_clone(
+        self, *, segments: Sequence[CloneSegment] | None = None
+    ) -> bytes:
         """Read memory from the radio.
 
         Performs the handshake first if needed and ends the session with
@@ -3703,9 +3903,12 @@ class CloneSerialTransport:
         total_blocks = sum(seg.length for seg in segments) // READ_BLOCK
         done = 0
         for command, address in self._iter_read_commands(segments):
-            header = bytes((command, (address >> 8) & 0xFF, address & 0xFF, READ_BLOCK))
+            header = bytes((command, (address >> 8) & 0xFF,
+                           address & 0xFF, READ_BLOCK))
             self.logger.debug(
-                "Requesting block: command=0x%02X address=0x%04X", command, address
+                "Requesting block: command=0x%02X address=0x%04X",
+                command,
+                address,
             )
             self._write(header)
             block = self._read_exact(BLOCK_HEADER + READ_BLOCK)
@@ -3722,7 +3925,9 @@ class CloneSerialTransport:
         self._write(END_COMMAND)
         return bytes(raw)
 
-    def write_clone(self, data: bytes, *, segments: Sequence[CloneSegment] | None = None) -> None:
+    def write_clone(
+        self, data: bytes, *, segments: Sequence[CloneSegment] | None = None
+    ) -> None:
         """Write memory to the radio.
 
         Each block must be acknowledged. Flash commits are slow, so the ACK
@@ -3749,19 +3954,25 @@ class CloneSerialTransport:
         expected = sum(segment.length for segment in segments)
         if len(data) != expected:
             raise CloneTransportError(
-                f"Write buffer length {len(data)} does not match expected {expected}"
+                f"Write buffer length {len(data)} does not match "
+                f"expected {expected}"
             )
 
         offset = 0
         total_blocks = sum(seg.length for seg in segments) // READ_BLOCK
         done = 0
         for command, address in self._iter_write_commands(segments):
-            chunk = data[offset : offset + READ_BLOCK]
+            chunk = data[offset: offset + READ_BLOCK]
             if len(chunk) != READ_BLOCK:
                 raise CloneTransportError("Write chunk size mismatch")
             payload = self._apply_xor(bytearray(chunk))
-            header = bytes((command, (address >> 8) & 0xFF, address & 0xFF, READ_BLOCK))
-            self.logger.debug("Writing block: command=0x%02X address=0x%04X", command, address)
+            header = bytes((command, (address >> 8) & 0xFF,
+                           address & 0xFF, READ_BLOCK))
+            self.logger.debug(
+                "Writing block: command=0x%02X address=0x%04X",
+                command,
+                address,
+            )
             self._write(header + payload)
             # Flash commits can take seconds: settings blocks up to 10 s,
             # APRS up to 30 s (pacing as in NeonPlug's RT-950 Pro support).
@@ -3781,11 +3992,13 @@ class CloneSerialTransport:
                 ack = self._read_exact(1)
             except CloneTransportError as exc:
                 raise CloneTransportError(
-                    f"No ACK for write cmd 0x{command:02X} address 0x{address:04X} ({exc})"
+                    f"No ACK for write cmd 0x{command:02X} "
+                    f"address 0x{address:04X} ({exc})"
                 ) from exc
             if ack != ACK:
                 raise CloneTransportError(
-                    f"Write ACK mismatch at 0x{address:04X}: expected 0x06, got {ack.hex()}"
+                    f"Write ACK mismatch at 0x{address:04X}: "
+                    f"expected 0x06, got {ack.hex()}"
                 )
             self.logger.debug("Received ACK for 0x%04X", address)
             try:
@@ -3894,35 +4107,43 @@ class CloneSerialTransport:
         for i, value in enumerate(payload):
             k = key[key_idx]
             key_idx = (key_idx + 1) % len(key)
-            if k != 0x20 and value not in (0x00, 0xFF) and value not in (k, k ^ 0xFF):
+            if (
+                k != 0x20
+                and value not in (0x00, 0xFF)
+                and value not in (k, k ^ 0xFF)
+            ):
                 payload[i] = value ^ k
         return payload
 
     @staticmethod
-    def _iter_read_commands(segments: Sequence[CloneSegment]) -> Iterable[Tuple[int, int]]:
+    def _iter_read_commands(
+        segments: Sequence[CloneSegment],
+    ) -> Iterable[Tuple[int, int]]:
         """Yield ``(read_command, address)`` for every block of ``segments``.
 
         Args:
             segments: Regions to read, in order.
 
         Yields:
-            tuple[int, int]: The segment's read command and the start address of
-            each ``READ_BLOCK``-byte block.
+            tuple[int, int]: The segment's read command and the start address
+            of each ``READ_BLOCK``-byte block.
         """
         for segment in segments:
             for offset in range(0, segment.length, READ_BLOCK):
                 yield segment.read_command, segment.start + offset
 
     @staticmethod
-    def _iter_write_commands(segments: Sequence[CloneSegment]) -> Iterable[Tuple[int, int]]:
+    def _iter_write_commands(
+        segments: Sequence[CloneSegment],
+    ) -> Iterable[Tuple[int, int]]:
         """Yield ``(write_command, address)`` for every block of ``segments``.
 
         Args:
             segments: Regions to write, in order.
 
         Yields:
-            tuple[int, int]: The segment's write command and the start address of
-            each ``READ_BLOCK``-byte block.
+            tuple[int, int]: The segment's write command and the start address
+            of each ``READ_BLOCK``-byte block.
         """
         for segment in segments:
             for offset in range(0, segment.length, READ_BLOCK):
@@ -3942,8 +4163,9 @@ LOG = logging.getLogger(__name__)
 # Inside CHIRP the real modules are imported. Without CHIRP (documentation
 # builds) minimal stand-ins with the same names are defined so the module
 # still imports; the radio cannot be used then (HAVE_CHIRP is False;
-# get_features, get_settings, get_memory and set_memory raise RadioError). The stand-ins mimic CHIRP's module and
-# class names, hence the naming-style exceptions below.
+# get_features, get_settings, get_memory and set_memory raise RadioError). The
+# stand-ins mimic CHIRP's module and class names, hence the naming-style
+# exceptions below.
 # ---------------------------------------------------------------------------
 
 try:  # pragma: no cover - executed when real CHIRP is available
@@ -3962,13 +4184,18 @@ try:  # pragma: no cover - executed when real CHIRP is available
     _CHIRP_IMPORT_ERROR: Optional[ImportError] = None
     """Why CHIRP could not be imported; ``None`` when it was."""
 
-except ImportError as _chirp_import_error:  # pragma: no cover - documentation builds
+except (
+    ImportError
+) as _chirp_import_error:  # pragma: no cover - documentation builds
     _CHIRP_IMPORT_ERROR = _chirp_import_error
     # The stand-ins keep CHIRP's signatures, so some arguments are unused.
     # pylint: disable=unused-argument
 
     class _Memory:
-        """Stand-in for ``chirp_common.Memory``: plain attributes, not all the driver sets."""
+        """Stand-in for ``chirp_common.Memory``.
+
+        It has plain attributes, not all of those the driver sets.
+        """
 
         def __init__(self) -> None:
             """Create a memory with zero or blank fields.
@@ -3992,7 +4219,8 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
             self.dtcs = 0
             """DCS code."""
             self.dtcs_pol = "N"
-            """DCS polarity; CHIRP's attribute is ``dtcs_polarity`` (e.g. ``"NN"``)."""
+            """DCS polarity; CHIRP's attribute is ``dtcs_polarity``
+            (e.g. ``"NN"``)."""
             self.mode = "FM"
             """Modulation."""
             self.power = ""
@@ -4096,7 +4324,10 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
             """Stand-in for ``chirp.errors.RadioError``."""
 
     class _MemoryMapBytes(bytearray):
-        """Stand-in for ``chirp.memmap.MemoryMapBytes``: a mutable byte buffer."""
+        """Stand-in for ``chirp.memmap.MemoryMapBytes``.
+
+        A mutable byte buffer.
+        """
 
         def get_packed(self):
             """Return the buffer as bytes.
@@ -4214,7 +4445,7 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
             """
             return str(self._value)
 
-    class RadioSettingValueBoolean(_RadioSettingValue):
+    class RadioSettingValueBoolean(_RadioSettingValue):  # type: ignore
         """Stand-in for ``chirp.settings.RadioSettingValueBoolean``."""
 
         def __init__(self, current, mem_vals=(0, 1)):
@@ -4234,7 +4465,7 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
             """
             super().set_value(bool(value))
 
-    class RadioSettingValueInteger(_RadioSettingValue):
+    class RadioSettingValueInteger(_RadioSettingValue):  # type: ignore
         """Stand-in for ``chirp.settings.RadioSettingValueInteger``."""
 
         def __init__(self, minval, maxval, current, step=1):
@@ -4267,7 +4498,7 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
                 raise ValueError
             super().set_value(value)
 
-    class RadioSettingValueList(_RadioSettingValue):
+    class RadioSettingValueList(_RadioSettingValue):  # type: ignore
         """Stand-in for ``chirp.settings.RadioSettingValueList``."""
 
         def __init__(self, choices, current_index=0):
@@ -4314,7 +4545,7 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
                 return self.choices.index(self._value)
             raise ValueError
 
-    class RadioSettingValueString(_RadioSettingValue):
+    class RadioSettingValueString(_RadioSettingValue):  # type: ignore
         """Stand-in for ``chirp.settings.RadioSettingValueString``."""
 
         def __init__(self, minlength, maxlength, current, autopad=True,
@@ -4327,7 +4558,8 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
                 current: Initial text; ``None`` or empty becomes ``""``.
                 autopad: Stored as ``self.autopad``; not otherwise used.
                 charset: Ignored by the stand-in.
-                mem_pad_char: Stored as ``self.mem_pad_char``; not otherwise used.
+                mem_pad_char: Stored as ``self.mem_pad_char``; not otherwise
+                    used.
             """
             self.maxlength = maxlength
             """Maximum length accepted by ``set_value``."""
@@ -4351,7 +4583,7 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
                 raise ValueError
             super().set_value(value)
 
-    class RadioSettingGroup:
+    class RadioSettingGroup:  # type: ignore
         """Stand-in for ``chirp.settings.RadioSettingGroup``."""
 
         def __init__(self, name, label, *elements):
@@ -4436,7 +4668,7 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
                 elif isinstance(child, RadioSettingGroup):
                     yield from child.walk()
 
-    class RadioSetting(RadioSettingGroup):
+    class RadioSetting(RadioSettingGroup):  # type: ignore
         """Stand-in for ``chirp.settings.RadioSetting``."""
 
         def __init__(self, name, label, value):
@@ -4488,7 +4720,7 @@ except ImportError as _chirp_import_error:  # pragma: no cover - documentation b
             """
             return self.name
 
-    class RadioSettings(RadioSettingGroup):
+    class RadioSettings(RadioSettingGroup):  # type: ignore
         """Stand-in for ``chirp.settings.RadioSettings``."""
 
         def __init__(self, *groups):
@@ -4611,6 +4843,7 @@ def _require_chirp(what: str) -> None:
 # Constants and lookup tables for the CHIRP layer
 # ---------------------------------------------------------------------------
 
+
 _SEGMENT_LENGTH = sum(segment.length for segment in DEFAULT_SEGMENTS)
 """Size in bytes of a complete clone image (all ``DEFAULT_SEGMENTS``)."""
 
@@ -4632,7 +4865,8 @@ _POWER_ENUM_TO_CHIRP = {
 }
 """Maps :class:`PowerLevel` to the CHIRP power level."""
 
-_POWER_LABEL_TO_ENUM = {str(level).upper(): enum for enum, level in _POWER_ENUM_TO_CHIRP.items()}
+_POWER_LABEL_TO_ENUM = {
+    str(level).upper(): enum for enum, level in _POWER_ENUM_TO_CHIRP.items()}
 """Maps an upper-case CHIRP power label (``"HIGH"``) to :class:`PowerLevel`."""
 
 _CHANNEL_DIVIDE_CHOICES = [
@@ -4642,7 +4876,8 @@ _CHANNEL_DIVIDE_CHOICES = [
 """Labels (as in the CPS list *Channel Divide*, in its order) and stored
 values of the function setting ``divide_channel``."""
 
-_POWER_ON_DELAY_CHOICES = [(f"{(index + 1) * 0.2:.1f} s", index) for index in range(15)]
+_POWER_ON_DELAY_CHOICES = [
+    (f"{(index + 1) * 0.2:.1f} s", index) for index in range(15)]
 """Labels and stored values of the function setting ``power_on_delay``
 (byte 0x9024): index 0-14 for 0.2-3.0 s in steps of 0.2 s, from the vendor
 CPS v1.3.3 as analysed by KM6ZJE; not yet measured on a radio."""
@@ -4652,7 +4887,12 @@ _FUNCTION_UI = {
     'save_mode': {'label': 'Battery Save', 'type': 'int', 'min': 0, 'max': 3},
     'vox': {'label': 'VOX Gain', 'type': 'int', 'min': 0, 'max': 9},
     'vox_delay': {'label': 'VOX Delay', 'type': 'int', 'min': 0, 'max': 9},
-    'auto_backlight': {'label': 'Auto Backlight', 'type': 'int', 'min': 0, 'max': 9},
+    'auto_backlight': {
+        'label': 'Auto Backlight',
+        'type': 'int',
+        'min': 0,
+        'max': 9,
+    },
     'tot': {'label': 'Time-out Timer', 'type': 'int', 'min': 0, 'max': 9},
     'beep_prompt': {'label': 'Key Beep', 'type': 'bool'},
     'voice_prompt': {
@@ -4707,7 +4947,10 @@ _FUNCTION_UI = {
         'choices': [('Off', 0), ('Type 1', 1), ('Type 2', 2)],
     },
     'tail_noise_clear': {'label': 'Tail Noise Clear', 'type': 'bool'},
-    'pass_repeater_noise_clear': {'label': 'Repeater Noise Clear', 'type': 'bool'},
+    'pass_repeater_noise_clear': {
+        'label': 'Repeater Noise Clear',
+        'type': 'bool',
+    },
     'sound_tx_end': {'label': 'Roger Beep', 'type': 'bool'},
     'fm_radio': {'label': 'FM Radio', 'type': 'bool'},
     'lock_keyboard': {'label': 'Keypad Lock', 'type': 'bool'},
@@ -4723,12 +4966,25 @@ _FUNCTION_UI = {
         'type': 'enum',
         'choices': _POWER_ON_DELAY_CHOICES,
     },
-    'radio_rx_interruption': {'label': 'Radio RX Interruption', 'type': 'bool'},
+    'radio_rx_interruption': {
+        'label': 'Radio RX Interruption',
+        'type': 'bool',
+    },
     'breathing_light': {'label': 'Breathing Light', 'type': 'bool'},
     'noaa_alarm': {'label': 'NOAA Alarm', 'type': 'bool'},
     'radio_backlight': {'label': 'Radio Backlight', 'type': 'bool'},
-    'vfo_scan_low': {'label': 'VFO Scan Low (MHz)', 'type': 'int', 'min': 18, 'max': 999},
-    'vfo_scan_high': {'label': 'VFO Scan High (MHz)', 'type': 'int', 'min': 18, 'max': 999},
+    'vfo_scan_low': {
+        'label': 'VFO Scan Low (MHz)',
+        'type': 'int',
+        'min': 18,
+        'max': 999,
+    },
+    'vfo_scan_high': {
+        'label': 'VFO Scan High (MHz)',
+        'type': 'int',
+        'min': 18,
+        'max': 999,
+    },
     'divide_channel': {
         'label': 'Channel Divide',
         'type': 'enum',
@@ -4748,13 +5004,22 @@ _APRS_UI = {
     'aprs_switch': {'label': 'APRS Enable', 'type': 'bool'},
     'gps_switch': {'label': 'GPS Enable', 'type': 'bool'},
     'call_sign': {'label': 'Callsign', 'type': 'string', 'length': 6},
-    'ssid': {'label': 'SSID', 'type': 'enum', 'choices': [(str(i), i) for i in range(16)]},
+    'ssid': {
+        'label': 'SSID',
+        'type': 'enum',
+        'choices': [(str(i), i) for i in range(16)],
+    },
     'aprs_priority': {
         'label': 'Priority',
         'type': 'enum',
         'choices': [('Low', 0), ('Normal', 1), ('High', 2)],
     },
-    'data_tx_delay': {'label': 'Data TX Delay', 'type': 'int', 'min': 0, 'max': 9},
+    'data_tx_delay': {
+        'label': 'Data TX Delay',
+        'type': 'int',
+        'min': 0,
+        'max': 9,
+    },
     'aprs_decode_prompt_tone': {'label': 'RX Prompt Tone', 'type': 'bool'},
     'aprs_rx_auto_popup': {'label': 'RX Auto Popup', 'type': 'bool'},
     'aprs_forward_channel': {
@@ -4762,8 +5027,17 @@ _APRS_UI = {
         'type': 'enum',
         'choices': [(str(i), i) for i in range(16)],
     },
-    'aprs_wait_forward': {'label': 'Forward Wait', 'type': 'int', 'min': 0, 'max': 9},
-    'custom_messages': {'label': 'Custom Message', 'type': 'string', 'length': 40},
+    'aprs_wait_forward': {
+        'label': 'Forward Wait',
+        'type': 'int',
+        'min': 0,
+        'max': 9,
+    },
+    'custom_messages': {
+        'label': 'Custom Message',
+        'type': 'string',
+        'length': 40,
+    },
 }
 """APRS settings shown in CHIRP: key to label, type and range or choices.
 Keys not listed here are kept but not shown.
@@ -4782,11 +5056,13 @@ _DTMF_MODE_CHOICES = [('Off', 0), ('BOT', 1), ('EOT', 2), ('Both', 3)]
 """PTT ID mode labels and stored values."""
 
 _VFO_LABELS = ['A', 'B', 'C']
-"""Letters of the three VFOs; the groups are named ``VFO-A`` to ``VFO-C`` as in the CPS."""
+"""Letters of the three VFOs; the groups are named ``VFO-A`` to ``VFO-C``
+as in the CPS."""
 _VFO_OFFSET_CHOICES = [('None', 0), ('Plus', 1), ('Minus', 2)]
 """Offset Dir labels of the CPS and the stored values (byte 14, bits 5-4).
 Stored value 3 is not offered and is shown as unknown."""
-_VFO_BANDWIDTH_CHOICES = [('Wide', Bandwidth.WIDE), ('Narrow', Bandwidth.NARROW)]
+_VFO_BANDWIDTH_CHOICES = [('Wide', Bandwidth.WIDE),
+                          ('Narrow', Bandwidth.NARROW)]
 """Bandwidth labels of the CPS and :class:`Bandwidth` values."""
 _VFO_MODULATION_CHOICES = [('FM', Modulation.FM), ('AM', Modulation.AM)]
 """RxModulation labels of the CPS and :class:`Modulation` values."""
@@ -4795,9 +5071,14 @@ _VFO_POWER_CHOICES = [
     ('Middle', PowerLevel.MEDIUM),
     ('Low', PowerLevel.LOW),
 ]
-"""Tx Power labels of the CPS and :class:`PowerLevel` values (stored 0, 1, 2)."""
-_VFO_ENCRYPTION_CHOICES = [('OFF', 0), ('Encryption 1', 1), ('Encryption 2', 2),
-                           ('Encryption 3', 3)]
+"""Tx Power labels of the CPS and :class:`PowerLevel` values (stored 0, 1,
+2)."""
+_VFO_ENCRYPTION_CHOICES = [
+    ('OFF', 0),
+    ('Encryption 1', 1),
+    ('Encryption 2', 2),
+    ('Encryption 3', 3),
+]
 """Encryption labels of the CPS and the stored values (byte 17, bits 5-4)."""
 _VFO_BAND_CHOICES = [('VHF', 0), ('UHF', 1)]
 """Freq Band labels of the CPS and the stored values (byte 18, low nibble).
@@ -4837,8 +5118,10 @@ the radio differ from a 2.5KHz dump only in byte 19 (radio address 0x8013),
 which holds 10, 11, 12 and 13. With the 10 Hz step the VFO frequency is
 stored to 10 Hz (145.50000 MHz plus one step reads 145.50001).
 """
-_VFO_SCRAMBLE_CHOICES = [('OFF', 0)] + [(f'Scramble {n}', n) for n in range(1, 9)]
-"""Scramble labels of the CPS and the stored values 0-8 (byte 16, high nibble)."""
+_VFO_SCRAMBLE_CHOICES = [('OFF', 0)] + \
+                          [(f'Scramble {n}', n) for n in range(1, 9)]
+"""Scramble labels of the CPS and the stored values 0-8 (byte 16, high
+nibble)."""
 _VFO_SIGNALLING_CHOICES = [(str(n + 1), n) for n in range(15)]
 """Signalling labels of the CPS (1-15) and the stored values 0-14.
 
@@ -4860,10 +5143,12 @@ _CTCSS_TONES = (
 The CPS list starts with 67.0 and ends its CTCSS part with 254.1, like
 this one; the tones in between were not compared one by one.
 """
-_VFO_TONE_LABELS = (['OFF'] + [f'{hz:.1f}' for hz in _CTCSS_TONES] + list(_DCS_CODES))
+_VFO_TONE_LABELS = (
+    ['OFF'] + [f'{hz:.1f}' for hz in _CTCSS_TONES] + list(_DCS_CODES))
 """Rx/Tx QT/DQT choices as the CPS writes them: ``OFF``, the CTCSS tones
 (e.g. ``88.5``), then the DCS codes of ``_DCS_CODES`` (``D023N`` ...
 ``D754I``)."""
+
 
 def _build_memory_extra(channel: ChannelRecord) -> RadioSettingGroup:
     """Build the per-channel *RT-950 Pro Extras* settings shown by CHIRP.
@@ -4878,11 +5163,15 @@ def _build_memory_extra(channel: ChannelRecord) -> RadioSettingGroup:
     scrambler_value = RadioSettingValueInteger(0, 8, channel.scrambler or 0)
     scrambler = RadioSetting('scrambler', 'Scrambler Code', scrambler_value)
     group.append(scrambler)
-    encryption_raw = channel.encryption if channel.encryption is not None else 0
+    encryption_raw = (
+        channel.encryption if channel.encryption is not None else 0
+    )
     encryption_value = RadioSettingValueInteger(0, 3, encryption_raw)
-    encryption = RadioSetting('encryption', 'Encryption Mode', encryption_value)
+    encryption = RadioSetting(
+        'encryption', 'Encryption Mode', encryption_value)
     group.append(encryption)
     return group
+
 
 def _extract_memory_extra(mem) -> Dict[str, int]:
     """Collect the extra settings from a CHIRP memory.
@@ -4916,12 +5205,13 @@ def _extract_memory_extra(mem) -> Dict[str, int]:
         if not isinstance(setting, RadioSetting):
             continue
         value_obj = getattr(setting, 'value', None)
-        if hasattr(value_obj, 'get_value'):
+        if value_obj is not None and hasattr(value_obj, 'get_value'):
             raw = value_obj.get_value()
         else:
             raw = value_obj
         extras[setting.get_name()] = raw
     return extras
+
 
 def _format_frequency(hz: Optional[int]) -> str:
     """Format Hz for a text setting; ``None`` and 0 give ``""``.
@@ -4932,9 +5222,10 @@ def _format_frequency(hz: Optional[int]) -> str:
     Returns:
         str: The text from ``chirp_common.format_freq``, or ``""``.
     """
-    if hz in (None, 0):
+    if not hz:
         return ""
     return chirp_common.format_freq(hz)
+
 
 def _parse_frequency(text: str) -> Optional[int]:
     """Parse a frequency text as CHIRP does.
@@ -4956,17 +5247,25 @@ def _parse_frequency(text: str) -> Optional[int]:
         raise ValueError("Frequency must be positive")
     return hz
 
+
 _MOD_WORK_MODE_CHOICES = [('VFO Mode', 0), ('CH Mode', 1)]
 """Work Mode labels of the CPS and the stored values (modulation byte 33).
 VFO Mode = 0 confirmed on a radio; CH Mode = 1 follows the CPS list order."""
-_MOD_MODULATION_CHOICES = [('FM', 0), ('AM', 1), ('LSB', 2), ('USB', 3), ('CW', 4)]
+_MOD_MODULATION_CHOICES = [
+    ('FM', 0), ('AM', 1), ('LSB', 2), ('USB', 3), ('CW', 4)]
 """Modulation Mode labels of the CPS and the stored values (byte 67).
 AM = 1 confirmed on a radio; the others follow the CPS list order."""
 _MOD_AM_STEP_CHOICES = [('1K', 0), ('5K', 1), ('10K', 2), ('100K', 3)]
 """AM Step Freq labels of the CPS and the stored values (byte 151).
 1K = 0 confirmed on a radio; the others follow the CPS list order."""
-_MOD_SSB_STEP_CHOICES = [('1K', 0), ('5K', 1), ('10K', 2), ('100K', 3), ('500K', 4),
-                         ('1000K', 5)]
+_MOD_SSB_STEP_CHOICES = [
+    ('1K', 0),
+    ('5K', 1),
+    ('10K', 2),
+    ('100K', 3),
+    ('500K', 4),
+    ('1000K', 5),
+]
 """SSB Step Freq labels of the CPS and the stored values (byte 150).
 1K = 0 confirmed on a radio; the others follow the CPS list order."""
 _MOD_RX_GAIN_CHOICES = ([('AGC', 0), ('0dB', 1)]
@@ -4977,7 +5276,13 @@ the others follow the CPS list order."""
 
 
 def _make_integer_setting(
-    name: str, label: str, current: Optional[int], minimum: int, maximum: int, callback, *args
+    name: str,
+    label: str,
+    current: Optional[int],
+    minimum: int,
+    maximum: int,
+    callback,
+    *args,
 ) -> RadioSetting:
     """Create an integer ``RadioSetting`` with an apply callback.
 
@@ -4994,7 +5299,8 @@ def _make_integer_setting(
         RadioSetting: The configured setting.
     """
     active = minimum if current is None else int(current)
-    setting = RadioSetting(name, label, RadioSettingValueInteger(minimum, maximum, active))
+    setting = RadioSetting(
+        name, label, RadioSettingValueInteger(minimum, maximum, active))
     setting.set_apply_callback(callback, *args)
     return setting
 
@@ -5011,7 +5317,9 @@ def _unknown_label(value) -> str:
     return f'Unknown ({value})'
 
 
-def _make_list_setting(name: str, label: str, choices, current, target, attr: str) -> RadioSetting:
+def _make_list_setting(
+    name: str, label: str, choices, current, target, attr: str
+) -> RadioSetting:
     """Create a list setting for one field of a settings object.
 
     Used for the VFO and modulation screens. The options are the labels of
@@ -5037,14 +5345,18 @@ def _make_list_setting(name: str, label: str, choices, current, target, attr: st
     if current in values:
         index = values.index(current)
     else:
-        labels.append('Not set' if current is None else _unknown_label(current))
+        labels.append(
+            'Not set' if current is None else _unknown_label(current))
         index = len(labels) - 1
-    setting = RadioSetting(name, label, RadioSettingValueList(labels, current_index=index))
+    setting = RadioSetting(
+        name, label, RadioSettingValueList(labels, current_index=index))
     setting.set_apply_callback(_apply_list_choice, target, attr, choices)
     return setting
 
 
-def _make_vfo_tone(name: str, label: str, tone: ToneSetting, vfo, attr: str) -> RadioSetting:
+def _make_vfo_tone(
+    name: str, label: str, tone: ToneSetting, vfo, attr: str
+) -> RadioSetting:
     """Create a Rx or Tx QT/DQT list setting for one VFO.
 
     The options are ``_VFO_TONE_LABELS``. A tone that is not in that list
@@ -5071,12 +5383,15 @@ def _make_vfo_tone(name: str, label: str, tone: ToneSetting, vfo, attr: str) -> 
     else:
         labels.append(_unknown_label(shown))
         index = len(labels) - 1
-    setting = RadioSetting(name, label, RadioSettingValueList(labels, current_index=index))
+    setting = RadioSetting(
+        name, label, RadioSettingValueList(labels, current_index=index))
     setting.set_apply_callback(_apply_vfo_tone, vfo, attr)
     return setting
 
 
-def _make_vfo_frequency(name: str, label: str, hz: Optional[int], callback, vfo) -> RadioSetting:
+def _make_vfo_frequency(
+    name: str, label: str, hz: Optional[int], callback, vfo
+) -> RadioSetting:
     """Create a frequency text setting (MHz) for one VFO.
 
     Args:
@@ -5089,7 +5404,8 @@ def _make_vfo_frequency(name: str, label: str, hz: Optional[int], callback, vfo)
     Returns:
         RadioSetting: The setting, wired to ``callback``.
     """
-    value = RadioSettingValueString(0, 12, _format_frequency(hz) or '', autopad=False)
+    value = RadioSettingValueString(
+        0, 12, _format_frequency(hz) or '', autopad=False)
     setting = RadioSetting(name, label, value)
     setting.set_apply_callback(callback, vfo)
     return setting
@@ -5125,28 +5441,90 @@ def _build_vfo_group(vfos: Optional[List[VFOSettings]]) -> RadioSettingGroup:
         key = f'vfo.{idx}'
         sub.append(_make_vfo_frequency(f'{key}.freq', 'Rx Freq', vfo.rx_hz,
                                        _apply_vfo_frequency, vfo))
-        sub.append(_make_vfo_tone(f'{key}.rx_tone', 'Rx QT/DQT', vfo.rx_tone, vfo, 'rx_tone'))
-        sub.append(_make_vfo_tone(f'{key}.tx_tone', 'Tx QT/DQT', vfo.tx_tone, vfo, 'tx_tone'))
-        sub.append(_make_list_setting(f'{key}.busy_lockout', 'Busy Lockout',
-                                  _VFO_BUSY_LOCKOUT_CHOICES, vfo.busy_lockout, vfo,
-                                  'busy_lockout'))
-        sub.append(_make_list_setting(f'{key}.offset_direction', 'Offset Dir',
-                                  _VFO_OFFSET_CHOICES, vfo.offset_direction, vfo,
-                                  'offset_direction'))
-        sub.append(_make_list_setting(f'{key}.signalling_group', 'Signalling',
-                                  _VFO_SIGNALLING_CHOICES, vfo.signalling_group, vfo,
-                                  'signalling_group'))
-        sub.append(_make_list_setting(f'{key}.power', 'Tx Power', _VFO_POWER_CHOICES,
-                                  vfo.tx_power, vfo, 'tx_power'))
-        sub.append(_make_list_setting(f'{key}.scrambler', 'Scramble', _VFO_SCRAMBLE_CHOICES,
-                                  vfo.scrambler, vfo, 'scrambler'))
-        sub.append(_make_list_setting(f'{key}.bandwidth', 'Bandwidth', _VFO_BANDWIDTH_CHOICES,
-                                  vfo.bandwidth, vfo, 'bandwidth'))
-        sub.append(_make_list_setting(f'{key}.encryption', 'Encryption', _VFO_ENCRYPTION_CHOICES,
-                                  vfo.encryption, vfo, 'encryption'))
-        sub.append(_make_list_setting(f'{key}.modulation', 'RxModulation',
-                                  _VFO_MODULATION_CHOICES, vfo.rx_modulation, vfo,
-                                  'rx_modulation'))
+        sub.append(_make_vfo_tone(f'{key}.rx_tone',
+                   'Rx QT/DQT', vfo.rx_tone, vfo, 'rx_tone'))
+        sub.append(_make_vfo_tone(f'{key}.tx_tone',
+                   'Tx QT/DQT', vfo.tx_tone, vfo, 'tx_tone'))
+        sub.append(
+            _make_list_setting(
+                f'{key}.busy_lockout',
+                'Busy Lockout',
+                _VFO_BUSY_LOCKOUT_CHOICES,
+                vfo.busy_lockout,
+                vfo,
+                'busy_lockout',
+            )
+        )
+        sub.append(
+            _make_list_setting(
+                f'{key}.offset_direction',
+                'Offset Dir',
+                _VFO_OFFSET_CHOICES,
+                vfo.offset_direction,
+                vfo,
+                'offset_direction',
+            )
+        )
+        sub.append(
+            _make_list_setting(
+                f'{key}.signalling_group',
+                'Signalling',
+                _VFO_SIGNALLING_CHOICES,
+                vfo.signalling_group,
+                vfo,
+                'signalling_group',
+            )
+        )
+        sub.append(
+            _make_list_setting(
+                f'{key}.power',
+                'Tx Power',
+                _VFO_POWER_CHOICES,
+                vfo.tx_power,
+                vfo,
+                'tx_power',
+            )
+        )
+        sub.append(
+            _make_list_setting(
+                f'{key}.scrambler',
+                'Scramble',
+                _VFO_SCRAMBLE_CHOICES,
+                vfo.scrambler,
+                vfo,
+                'scrambler',
+            )
+        )
+        sub.append(
+            _make_list_setting(
+                f'{key}.bandwidth',
+                'Bandwidth',
+                _VFO_BANDWIDTH_CHOICES,
+                vfo.bandwidth,
+                vfo,
+                'bandwidth',
+            )
+        )
+        sub.append(
+            _make_list_setting(
+                f'{key}.encryption',
+                'Encryption',
+                _VFO_ENCRYPTION_CHOICES,
+                vfo.encryption,
+                vfo,
+                'encryption',
+            )
+        )
+        sub.append(
+            _make_list_setting(
+                f'{key}.modulation',
+                'RxModulation',
+                _VFO_MODULATION_CHOICES,
+                vfo.rx_modulation,
+                vfo,
+                'rx_modulation',
+            )
+        )
         band_labels = [text for text, _ in _VFO_BAND_CHOICES]
         band_values = [value for _, value in _VFO_BAND_CHOICES]
         if vfo.freq_band in band_values:
@@ -5154,17 +5532,36 @@ def _build_vfo_group(vfos: Optional[List[VFOSettings]]) -> RadioSettingGroup:
         else:
             band_labels.append(_unknown_label(vfo.freq_band))
             band_index = len(band_labels) - 1
-        band_value = RadioSettingValueList(band_labels, current_index=band_index)
+        band_value = RadioSettingValueList(
+            band_labels, current_index=band_index)
         band_value.set_mutable(False)
         sub.append(RadioSetting(f'{key}.freq_band', 'Freq Band', band_value))
-        sub.append(_make_list_setting(f'{key}.step', 'Step Freq', _VFO_STEP_CHOICES,
-                                  vfo.step_freq_index, vfo, 'step_freq_index'))
-        sub.append(_make_vfo_frequency(f'{key}.offset', 'Offset Freq', vfo.offset_hz,
-                                       _apply_vfo_offset, vfo))
+        sub.append(
+            _make_list_setting(
+                f'{key}.step',
+                'Step Freq',
+                _VFO_STEP_CHOICES,
+                vfo.step_freq_index,
+                vfo,
+                'step_freq_index',
+            )
+        )
+        sub.append(
+            _make_vfo_frequency(
+                f'{key}.offset',
+                'Offset Freq',
+                vfo.offset_hz,
+                _apply_vfo_offset,
+                vfo,
+            )
+        )
         group.append(sub)
     return group
 
-def _build_modulation_group(modulation: ModulationSettings) -> RadioSettingGroup:
+
+def _build_modulation_group(
+    modulation: ModulationSettings,
+) -> RadioSettingGroup:
     """Build the *Broadcast/Modulation* settings group.
 
     The global settings follow the CPS screen *FM/AM/SSB Modulation*: Work
@@ -5193,13 +5590,18 @@ def _build_modulation_group(modulation: ModulationSettings) -> RadioSettingGroup
             )
         )
     for key, label, choices, attr in (
-            ('work_mode', 'Work Mode', _MOD_WORK_MODE_CHOICES, 'work_mode'),
-            ('modulation_mode', 'Modulation Mode', _MOD_MODULATION_CHOICES,
-             'modulation_mode'),
-            ('am_step', 'AM Step Freq', _MOD_AM_STEP_CHOICES, 'am_step_index'),
-            ('am_rx_gain', 'AM Rx Gain', _MOD_RX_GAIN_CHOICES, 'am_rx_gain'),
-            ('ssb_step', 'SSB Step Freq', _MOD_SSB_STEP_CHOICES, 'ssb_step_index'),
-            ('ssb_rx_gain', 'SSB Rx Gain', _MOD_RX_GAIN_CHOICES, 'ssb_rx_gain')):
+        ('work_mode', 'Work Mode', _MOD_WORK_MODE_CHOICES, 'work_mode'),
+        (
+            'modulation_mode',
+            'Modulation Mode',
+            _MOD_MODULATION_CHOICES,
+            'modulation_mode',
+        ),
+        ('am_step', 'AM Step Freq', _MOD_AM_STEP_CHOICES, 'am_step_index'),
+        ('am_rx_gain', 'AM Rx Gain', _MOD_RX_GAIN_CHOICES, 'am_rx_gain'),
+        ('ssb_step', 'SSB Step Freq', _MOD_SSB_STEP_CHOICES, 'ssb_step_index'),
+        ('ssb_rx_gain', 'SSB Rx Gain', _MOD_RX_GAIN_CHOICES, 'ssb_rx_gain'),
+    ):
         global_group.append(
             _make_list_setting(f'modulation.{key}', label, choices,
                                getattr(modulation, attr), modulation, attr))
@@ -5208,12 +5610,18 @@ def _build_modulation_group(modulation: ModulationSettings) -> RadioSettingGroup
     if modulation.channels:
         group.append(
             _build_modulation_channel_group(
-                'modulation.fm_channels', 'FM Broadcast Channels', modulation, 'fm'
+                'modulation.fm_channels',
+                'FM Broadcast Channels',
+                modulation,
+                'fm',
             )
         )
         group.append(
             _build_modulation_channel_group(
-                'modulation.am_channels', 'AM Broadcast Channels', modulation, 'am'
+                'modulation.am_channels',
+                'AM Broadcast Channels',
+                modulation,
+                'am',
             )
         )
         group.append(
@@ -5240,23 +5648,31 @@ def _build_modulation_channel_group(
     """
     subgroup = RadioSettingGroup(name_prefix, label)
     for idx, channel in enumerate(modulation.channels):
-        channel_group = RadioSettingGroup(f'{name_prefix}.{idx}', f'Channel {idx + 1}')
+        channel_group = RadioSettingGroup(
+            f'{name_prefix}.{idx}', f'Channel {idx + 1}')
         if mode == 'fm':
             freq_setting = RadioSetting(
                 f'{name_prefix}.{idx}.freq',
                 'Frequency',
                 RadioSettingValueString(
-                    0, 12, _format_frequency(channel.fm_frequency) or '', autopad=False
+                    0,
+                    12,
+                    _format_frequency(channel.fm_frequency) or '',
+                    autopad=False,
                 ),
             )
             freq_setting.set_apply_callback(
-                _apply_modulation_channel_frequency, modulation, idx, 'fm_frequency'
+                _apply_modulation_channel_frequency,
+                modulation,
+                idx,
+                'fm_frequency',
             )
             channel_group.append(freq_setting)
             name_setting = RadioSetting(
                 f'{name_prefix}.{idx}.name',
                 'Name',
-                RadioSettingValueString(0, 16, channel.fm_name or '', autopad=False),
+                RadioSettingValueString(
+                    0, 16, channel.fm_name or '', autopad=False),
             )
             name_setting.set_apply_callback(
                 _apply_modulation_channel_name, modulation, idx, 'fm_name'
@@ -5267,17 +5683,24 @@ def _build_modulation_channel_group(
                 f'{name_prefix}.{idx}.freq',
                 'Frequency',
                 RadioSettingValueString(
-                    0, 12, _format_frequency(channel.am_frequency) or '', autopad=False
+                    0,
+                    12,
+                    _format_frequency(channel.am_frequency) or '',
+                    autopad=False,
                 ),
             )
             freq_setting.set_apply_callback(
-                _apply_modulation_channel_frequency, modulation, idx, 'am_frequency'
+                _apply_modulation_channel_frequency,
+                modulation,
+                idx,
+                'am_frequency',
             )
             channel_group.append(freq_setting)
             name_setting = RadioSetting(
                 f'{name_prefix}.{idx}.name',
                 'Name',
-                RadioSettingValueString(0, 16, channel.am_name or '', autopad=False),
+                RadioSettingValueString(
+                    0, 16, channel.am_name or '', autopad=False),
             )
             name_setting.set_apply_callback(
                 _apply_modulation_channel_name, modulation, idx, 'am_name'
@@ -5288,11 +5711,17 @@ def _build_modulation_channel_group(
                 f'{name_prefix}.{idx}.freq',
                 'Frequency',
                 RadioSettingValueString(
-                    0, 12, _format_frequency(channel.ssb_frequency) or '', autopad=False
+                    0,
+                    12,
+                    _format_frequency(channel.ssb_frequency) or '',
+                    autopad=False,
                 ),
             )
             freq_setting.set_apply_callback(
-                _apply_modulation_channel_frequency, modulation, idx, 'ssb_frequency'
+                _apply_modulation_channel_frequency,
+                modulation,
+                idx,
+                'ssb_frequency',
             )
             channel_group.append(freq_setting)
             bandwidth_setting = _make_integer_setting(
@@ -5310,14 +5739,17 @@ def _build_modulation_channel_group(
             beat_setting = RadioSetting(
                 f'{name_prefix}.{idx}.beat',
                 'Beat Offset',
-                RadioSettingValueInteger(-32768, 32767, int(channel.ssb_beat_offset or 0)),
+                RadioSettingValueInteger(-32768, 32767,
+                                         int(channel.ssb_beat_offset or 0)),
             )
-            beat_setting.set_apply_callback(_apply_modulation_channel_beat, modulation, idx)
+            beat_setting.set_apply_callback(
+                _apply_modulation_channel_beat, modulation, idx)
             channel_group.append(beat_setting)
             name_setting = RadioSetting(
                 f'{name_prefix}.{idx}.name',
                 'Name',
-                RadioSettingValueString(0, 16, channel.ssb_name or '', autopad=False),
+                RadioSettingValueString(
+                    0, 16, channel.ssb_name or '', autopad=False),
             )
             name_setting.set_apply_callback(
                 _apply_modulation_channel_name, modulation, idx, 'ssb_name'
@@ -5336,6 +5768,7 @@ def _apply_modulation_int(rsetting, modulation, attr):
         attr: Attribute name on ``modulation``, e.g. ``"fm_current_channel"``.
     """
     setattr(modulation, attr, max(0, _value_as_int(rsetting.value)))
+
 
 def _apply_modulation_channel_frequency(rsetting, modulation, index, attr):
     """Settings callback: store a parsed frequency (or ``None``) in an entry.
@@ -5358,6 +5791,7 @@ def _apply_modulation_channel_frequency(rsetting, modulation, index, attr):
     freq = _parse_frequency(value) if value else None
     setattr(modulation.channels[index], attr, freq)
 
+
 def _apply_modulation_channel_name(rsetting, modulation, index, attr):
     """Settings callback: store a memory name in an entry.
 
@@ -5370,6 +5804,7 @@ def _apply_modulation_channel_name(rsetting, modulation, index, attr):
     name = _value_as_string(rsetting.value)
     setattr(modulation.channels[index], attr, name)
 
+
 def _apply_modulation_channel_int(rsetting, modulation, index, attr):
     """Settings callback: store a non-negative integer in an entry.
 
@@ -5377,10 +5812,12 @@ def _apply_modulation_channel_int(rsetting, modulation, index, attr):
         rsetting: The ``RadioSetting`` being applied; its ``value`` is read.
         modulation: Modulation settings to update.
         index: Index into ``modulation.channels`` (0-15).
-        attr: Attribute name on the entry (``"ssb_bandwidth"`` at the call site).
+        attr: Attribute name on the entry (``"ssb_bandwidth"`` at the call
+            site).
     """
     value = max(0, _value_as_int(rsetting.value))
     setattr(modulation.channels[index], attr, value)
+
 
 def _apply_modulation_channel_beat(rsetting, modulation, index):
     """Settings callback: store the SSB beat offset, clamped to int16.
@@ -5396,6 +5833,7 @@ def _apply_modulation_channel_beat(rsetting, modulation, index):
     elif value > 32767:
         value = 32767
     modulation.channels[index].ssb_beat_offset = value
+
 
 def _apply_vfo_frequency(rsetting, vfo):
     """Settings callback: set the VFO receive frequency.
@@ -5430,6 +5868,7 @@ def _apply_vfo_frequency(rsetting, vfo):
         vfo.rx_hz = rx_hz
         vfo.freq_band = 1 if rx_hz >= _VFO_UHF_FROM_HZ else 0
 
+
 def _apply_vfo_offset(rsetting, vfo):
     """Settings callback: set the VFO offset.
 
@@ -5457,6 +5896,7 @@ def _apply_vfo_offset(rsetting, vfo):
         vfo.offset_hz = _parse_frequency(value)
     except ValueError as exc:
         raise errors.RadioError(str(exc)) from exc
+
 
 def _apply_list_choice(rsetting, target, attr, choices):
     """Settings callback: set one field from a list choice.
@@ -5514,6 +5954,7 @@ def _apply_vfo_tone(rsetting, vfo, attr):
         tone = ToneSetting.ctcss(float(chosen))
     setattr(vfo, attr, tone)
 
+
 def _build_setting_value(meta, current):
     """Create the CHIRP value object described by a UI table entry.
 
@@ -5553,14 +5994,18 @@ def _build_setting_value(meta, current):
         return RadioSettingValueList(labels, current_index=index)
     if kind == 'string':
         length = meta['length']
-        return RadioSettingValueString(0, length, (current or ''), autopad=False)
+        return RadioSettingValueString(
+            0, length, (current or ''), autopad=False
+        )
     raise SettingsError(f"Unsupported setting type: {kind}")
+
 
 def _value_as_bool(value_obj):
     """Read a CHIRP value object (or plain value) as ``bool``.
 
     Args:
-        value_obj: A ``RadioSettingValue*`` object (``get_value`` is used) or a plain value.
+        value_obj: A ``RadioSettingValue*`` object (``get_value`` is used) or a
+            plain value.
 
     Returns:
         bool: Truth value of the underlying value.
@@ -5569,20 +6014,22 @@ def _value_as_bool(value_obj):
         return bool(value_obj.get_value())
     return bool(value_obj)
 
+
 def _value_as_int(value_obj, default=0):
     """Read a CHIRP value object (or plain value) as ``int``.
 
     Returns ``default`` if the value cannot be converted.
 
     Args:
-        value_obj: A ``RadioSettingValue*`` object (``get_value`` is used) or a plain value.
+        value_obj: A ``RadioSettingValue*`` object (``get_value`` is used) or a
+            plain value.
         default: Value returned when the conversion raises.
 
     Returns:
         int: ``int()`` of the underlying value, or ``default``.
     """
     try:
-        if hasattr(value_obj, 'get_value'):
+        if value_obj is not None and hasattr(value_obj, 'get_value'):
             raw = value_obj.get_value()
         else:
             raw = value_obj
@@ -5590,6 +6037,7 @@ def _value_as_int(value_obj, default=0):
     # Any unreadable value falls back to the default.
     except Exception:  # pylint: disable=broad-exception-caught
         return default
+
 
 def _value_as_index(value_obj, choices):
     """Read a list value as an index into ``choices``.
@@ -5609,7 +6057,7 @@ def _value_as_index(value_obj, choices):
         return int(value_obj)
     # Not an index: fall back to matching the label text below.
     except Exception:  # pylint: disable=broad-exception-caught
-        if hasattr(value_obj, 'get_value'):
+        if value_obj is not None and hasattr(value_obj, 'get_value'):
             raw = value_obj.get_value()
         else:
             raw = value_obj
@@ -5619,11 +6067,13 @@ def _value_as_index(value_obj, choices):
         except ValueError:
             return 0
 
+
 def _value_as_string(value_obj):
     """Read a CHIRP value object (or plain value) as ``str``.
 
     Args:
-        value_obj: A ``RadioSettingValue*`` object (``get_value`` is used) or a plain value.
+        value_obj: A ``RadioSettingValue*`` object (``get_value`` is used) or a
+            plain value.
 
     Returns:
         str: ``str()`` of the underlying value.
@@ -5633,6 +6083,7 @@ def _value_as_string(value_obj):
     else:
         raw = value_obj
     return str(raw)
+
 
 def _create_function_setting(func_settings, key, meta):
     """Create one function ``RadioSetting`` from its UI table entry.
@@ -5654,7 +6105,8 @@ def _create_function_setting(func_settings, key, meta):
         return None
     value_obj = _build_setting_value(meta, current)
     rsetting = RadioSetting(f'function.{key}', meta['label'], value_obj)
-    rsetting.set_apply_callback(_apply_function_setting, func_settings, key, meta)
+    rsetting.set_apply_callback(
+        _apply_function_setting, func_settings, key, meta)
     # A volatile setting makes CHIRP's settings editor ask for a refresh
     # after it is changed; together with has_dynamic_subdevices CHIRP then
     # rebuilds the whole editor (memory tabs included) from the image.
@@ -5663,6 +6115,7 @@ def _create_function_setting(func_settings, key, meta):
     if meta.get('volatile') and set_volatile is not None:
         set_volatile(True)
     return rsetting
+
 
 def _create_aprs_setting(aprs_settings, key, meta):
     """Create one APRS ``RadioSetting`` from its UI table entry.
@@ -5686,6 +6139,7 @@ def _create_aprs_setting(aprs_settings, key, meta):
     rsetting.set_apply_callback(_apply_aprs_setting, aprs_settings, key, meta)
     return rsetting
 
+
 def _build_function_group(func_settings):
     """Build the *Function Settings* group from ``_FUNCTION_UI``.
 
@@ -5701,6 +6155,7 @@ def _build_function_group(func_settings):
         if setting is not None:
             group.append(setting)
     return group
+
 
 def _build_aprs_group(aprs_settings):
     """Build the *APRS Settings* group from ``_APRS_UI``.
@@ -5718,6 +6173,7 @@ def _build_aprs_group(aprs_settings):
             group.append(setting)
     return group
 
+
 def _build_dtmf_group(dtmf_settings):
     """Build the *DTMF Settings* group.
 
@@ -5732,7 +6188,8 @@ def _build_dtmf_group(dtmf_settings):
     """
     group = RadioSettingGroup('dtmf', 'DTMF Settings')
     current_id = get_dtmf_current_id(dtmf_settings)
-    value_id = RadioSettingValueString(0, _DTMF_ID_MAXLEN, current_id or '', autopad=False)
+    value_id = RadioSettingValueString(
+        0, _DTMF_ID_MAXLEN, current_id or '', autopad=False)
     rset_id = RadioSetting('dtmf.current_id', 'Current ID', value_id)
     rset_id.set_apply_callback(_apply_dtmf_id, dtmf_settings)
     group.append(rset_id)
@@ -5749,11 +6206,14 @@ def _build_dtmf_group(dtmf_settings):
             code = get_dtmf_code_group(dtmf_settings, idx)
         except IndexError:
             code = ''
-        code_value = RadioSettingValueString(0, _DTMF_CODE_MAXLEN, code or '', autopad=False)
-        rset_code = RadioSetting(f'dtmf.code_group_{idx + 1}', f'Code Group {idx + 1}', code_value)
+        code_value = RadioSettingValueString(
+            0, _DTMF_CODE_MAXLEN, code or '', autopad=False)
+        rset_code = RadioSetting(
+            f'dtmf.code_group_{idx + 1}', f'Code Group {idx + 1}', code_value)
         rset_code.set_apply_callback(_apply_dtmf_group, dtmf_settings, idx)
         group.append(rset_code)
     return group
+
 
 def _apply_function_setting(rsetting, func_settings, key, meta):
     """Settings callback: validate and store a function setting.
@@ -5762,7 +6222,8 @@ def _apply_function_setting(rsetting, func_settings, key, meta):
         rsetting: The ``RadioSetting`` being applied; its ``value`` is read.
         func_settings: Function settings to update.
         key: Setting name, a key of ``_FUNCTION_UI``.
-        meta: The ``_FUNCTION_UI`` entry for ``key``; ``type`` selects the conversion.
+        meta: The ``_FUNCTION_UI`` entry for ``key``; ``type`` selects the
+            conversion.
 
     Raises:
         RadioError: If the value is not allowed.
@@ -5770,9 +6231,11 @@ def _apply_function_setting(rsetting, func_settings, key, meta):
     try:
         kind = meta['type']
         if kind == 'bool':
-            set_function_value(func_settings, key, _value_as_bool(rsetting.value))
+            set_function_value(func_settings, key,
+                               _value_as_bool(rsetting.value))
         elif kind == 'int':
-            set_function_value(func_settings, key, _value_as_int(rsetting.value))
+            set_function_value(func_settings, key,
+                               _value_as_int(rsetting.value))
         elif kind == 'enum':
             index = _value_as_index(rsetting.value, meta['choices'])
             set_function_value(func_settings, key, meta['choices'][index][1])
@@ -5781,6 +6244,7 @@ def _apply_function_setting(rsetting, func_settings, key, meta):
     except (SettingsError, KeyError, IndexError, ValueError) as exc:
         raise errors.RadioError(str(exc)) from exc
 
+
 def _apply_aprs_setting(rsetting, aprs_settings, key, meta):
     """Settings callback: validate and store an APRS setting.
 
@@ -5788,7 +6252,8 @@ def _apply_aprs_setting(rsetting, aprs_settings, key, meta):
         rsetting: The ``RadioSetting`` being applied; its ``value`` is read.
         aprs_settings: APRS settings to update.
         key: Setting name, a key of ``_APRS_UI``.
-        meta: The ``_APRS_UI`` entry for ``key``; ``type`` selects the conversion.
+        meta: The ``_APRS_UI`` entry for ``key``; ``type`` selects the
+            conversion.
 
     Raises:
         RadioError: If the value is not allowed.
@@ -5803,11 +6268,13 @@ def _apply_aprs_setting(rsetting, aprs_settings, key, meta):
             index = _value_as_index(rsetting.value, meta['choices'])
             set_aprs_value(aprs_settings, key, meta['choices'][index][1])
         elif kind == 'string':
-            set_aprs_value(aprs_settings, key, _value_as_string(rsetting.value).strip())
+            set_aprs_value(aprs_settings, key,
+                           _value_as_string(rsetting.value).strip())
         else:
             raise SettingsError(f"Unsupported APRS setting type {kind}")
     except (SettingsError, KeyError, IndexError, ValueError) as exc:
         raise errors.RadioError(str(exc)) from exc
+
 
 def _apply_dtmf_id(rsetting, dtmf_settings):
     """Settings callback: store the own DTMF ID.
@@ -5820,9 +6287,11 @@ def _apply_dtmf_id(rsetting, dtmf_settings):
         RadioError: If the ID is invalid.
     """
     try:
-        set_dtmf_current_id(dtmf_settings, _value_as_string(rsetting.value).strip())
+        set_dtmf_current_id(
+            dtmf_settings, _value_as_string(rsetting.value).strip())
     except SettingsError as exc:
         raise errors.RadioError(str(exc)) from exc
+
 
 def _apply_dtmf_mode(rsetting, dtmf_settings):
     """Settings callback: store the PTT ID mode.
@@ -5840,6 +6309,7 @@ def _apply_dtmf_mode(rsetting, dtmf_settings):
     except SettingsError as exc:
         raise errors.RadioError(str(exc)) from exc
 
+
 def _apply_dtmf_group(rsetting, dtmf_settings, index):
     """Settings callback: store one DTMF code group.
 
@@ -5852,9 +6322,11 @@ def _apply_dtmf_group(rsetting, dtmf_settings, index):
         RadioError: If the code is invalid.
     """
     try:
-        set_dtmf_code_group(dtmf_settings, index, _value_as_string(rsetting.value).strip())
+        set_dtmf_code_group(dtmf_settings, index,
+                            _value_as_string(rsetting.value).strip())
     except (SettingsError, IndexError) as exc:
         raise errors.RadioError(str(exc)) from exc
+
 
 _WRITE_PLAN: Tuple[Tuple[int, Optional[int]], ...] = (
     (0, 0x7C00),   # channels
@@ -5934,8 +6406,9 @@ def _build_write_plan(
         length = seg.length if length is None else length
         if index == 0:
             length = min(length, channel_bytes)
-        segments.append(CloneSegment(seg.read_command, seg.write_command, seg.start, length))
-        data.extend(payload[offsets[index] : offsets[index] + length])
+        segments.append(CloneSegment(seg.read_command,
+                        seg.write_command, seg.start, length))
+        data.extend(payload[offsets[index]: offsets[index] + length])
     return segments, bytes(data)
 
 
@@ -5962,7 +6435,8 @@ def _build_clone_payload(image: RadioImage) -> bytes:
         cursor = end
     if len(payload) != _SEGMENT_LENGTH:
         raise ValueError(
-            f"Composed payload length {len(payload)} does not match expected {_SEGMENT_LENGTH}"
+            f"Composed payload length {len(payload)} does not match "
+            f"expected {_SEGMENT_LENGTH}"
         )
     return bytes(payload)
 
@@ -5970,6 +6444,7 @@ def _build_clone_payload(image: RadioImage) -> bytes:
 # Driver implementation -----------------------------------------------------
 
 # ---------------------------------------------------------------------------
+
 
 VALID_BANDS: Tuple[Tuple[int, int], ...] = (
     (18_000_000, 64_000_000),  # Low HF confirmed RX/TX (FM only)
@@ -6074,7 +6549,8 @@ def _apply_zone_name(rsetting, image, index):
     value = str(rsetting.value).strip()
     if value == image.zone_names[index]:
         return
-    image.zone_names[index] = value.encode("ascii", errors="ignore").decode()[:ZONE_NAME_LENGTH]
+    image.zone_names[index] = value.encode("ascii", errors="ignore").decode()[
+                                           :ZONE_NAME_LENGTH]
 
 
 def _build_zone_group(image):
@@ -6126,7 +6602,9 @@ def _tone_to_chirp(tone: ToneSetting) -> tuple:
 
 
 def _tone_from_chirp(mode: str, value, polarity) -> ToneSetting:
-    """Convert one CHIRP tone spec from ``split_tone_encode`` into a radio tone.
+    """Convert one CHIRP tone spec into a radio tone.
+
+    The spec is one half of ``chirp_common.split_tone_encode``.
 
     Args:
         mode: ``"Tone"``, ``"DTCS"`` or ``""``.
@@ -6141,7 +6619,9 @@ def _tone_from_chirp(mode: str, value, polarity) -> ToneSetting:
     if mode == "Tone" and value:
         return ToneSetting.ctcss(float(value))
     if mode == "DTCS" and value:
-        return ToneSetting.dcs(int(value), "I" if (polarity or "N").upper() == "R" else "N")
+        return ToneSetting.dcs(
+            int(value), "I" if (polarity or "N").upper() == "R" else "N"
+        )
     return ToneSetting.off()
 
 
@@ -6190,8 +6670,8 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         data. ``None`` until an image is downloaded or loaded."""
         self._memory_cache: dict[int, chirp_common.Memory] = {}
         """CHIRP ``Memory`` objects by memory number (1-990), built on first
-        :meth:`get_memory` and cleared when a new image is processed or settings
-        are applied. The zone sub-devices share this dict."""
+        :meth:`get_memory` and cleared when a new image is processed or
+        settings are applied. The zone sub-devices share this dict."""
         self._memobj = None
         """Raw ``bitwise`` view of the memory map (``MEM_FORMAT``) for CHIRP's
         developer-mode Browser tab; ``None`` if it could not be built."""
@@ -6265,7 +6745,10 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         rf.can_odd_split = True
         rf.has_cross = True
         rf.valid_tmodes = ["", "Tone", "TSQL", "DTCS", "Cross"]
-        rf.valid_cross_modes = list(chirp_common.CROSS_MODES)
+        # "Tone->" (TX tone, no RX tone) is the same as tone mode "Tone" and
+        # is read back as such, so it is not offered as a cross mode.
+        rf.valid_cross_modes = [
+            mode for mode in chirp_common.CROSS_MODES if mode != "Tone->"]
         rf.valid_duplexes = ["", "+", "-", "split"]
         rf.valid_modes = ["FM", "NFM", "AM"]
         rf.valid_power_levels = _CHIRP_POWER_LEVELS
@@ -6294,6 +6777,13 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         :func:`_encode_frequency`; e.g. 27.60125 MHz passes, 145.500005 MHz
         does not. Empty memories get no extra check.
 
+        It also adds a warning where :meth:`set_memory` changes the mode
+        because of the band rules of ``_apply_memory_to_channel``: ``AM`` at
+        18-64 MHz is stored as FM, and ``FM``/``NFM`` at 118-137 MHz
+        (airband) is stored as AM. CHIRP shows the warning and keeps the
+        memory; CHIRP's test helper ``get_mem`` then stores the memory and
+        reads the stored mode back.
+
         Args:
             mem: The CHIRP ``Memory`` (or ``FrozenMemory``) to check; not
                 modified.
@@ -6307,7 +6797,8 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         """
         _require_chirp("validate_memory")
         # CHIRP's CloneModeRadio has validate_memory(); pylint may resolve the
-        # base class to the stand-in, which lacks it (never reached: see above).
+        # base class to the stand-in, which lacks it (never reached: see
+        # above).
         msgs = super().validate_memory(mem)  # pylint: disable=no-member
         if mem.empty:
             return msgs
@@ -6316,9 +6807,19 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
                 f"Frequency {chirp_common.format_freq(mem.freq)} MHz is not a "
                 "multiple of 10 Hz"))
         if mem.duplex in ("+", "-", "split") and mem.offset % 10:
-            msgs.append(chirp_common.ValidationError(
-                f"Offset or TX frequency {chirp_common.format_freq(mem.offset)} "
-                "MHz is not a multiple of 10 Hz"))
+            msgs.append(
+                chirp_common.ValidationError(
+                    "Offset or TX frequency "
+                    f"{chirp_common.format_freq(mem.offset)} "
+                    "MHz is not a multiple of 10 Hz"
+                )
+            )
+        if 18_000_000 <= mem.freq <= 64_000_000 and mem.mode == "AM":
+            msgs.append(chirp_common.ValidationWarning(
+                "AM is not available at 18-64 MHz; FM will be used"))
+        elif 118_000_000 <= mem.freq <= 137_000_000 and mem.mode != "AM":
+            msgs.append(chirp_common.ValidationWarning(
+                "Airband (118-137 MHz) is AM only; AM will be used"))
         return msgs
 
     def process_mmap(self):  # type: ignore[override]
@@ -6337,8 +6838,8 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         :meth:`_write_options` can tell whether they changed.
 
         Returns:
-            None: Nothing; the result is stored in ``self._image`` (``None`` when
-            there is no memory map or it is empty).
+            None: Nothing; the result is stored in ``self._image`` (``None``
+            when there is no memory map or it is empty).
 
         Raises:
             RadioError: If the image cannot be parsed.
@@ -6355,14 +6856,17 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             self._image = None
             return
         meta = getattr(self, '_metadata', None) or {}
-        self._zone_names_valid = (len(data) == _SEGMENT_LENGTH
-                                  and meta.get('rt950_layout', 0) >= _LAYOUT_VERSION)
+        self._zone_names_valid = (
+            len(data) == _SEGMENT_LENGTH
+            and meta.get('rt950_layout', 0) >= _LAYOUT_VERSION
+        )
         self._legacy_960 = False
         if len(data) == _SEGMENT_LENGTH and not self._zone_names_valid:
             LOG.warning('RT-950 Pro image from an older driver version: zone '
                         'names not valid and will not be written. Read the '
                         'radio again to get them.')
-            data = bytes(data[:-ZONE_NAME_SEGMENT_BYTES]) + b'\xFF' * ZONE_NAME_SEGMENT_BYTES
+            data = (bytes(data[:-ZONE_NAME_SEGMENT_BYTES])
+                    + b'\xFF' * ZONE_NAME_SEGMENT_BYTES)
             self._mmap = memmap.MemoryMapBytes(data)
         if len(data) == _MEMSIZE_V1:
             LOG.warning('RT-950 Pro image without zone names; names not read')
@@ -6376,14 +6880,16 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
                 'Legacy RT-950 Pro image (%d bytes): channels 961-990 were '
                 'not read from the radio and are shown empty', len(data))
             data = (bytes(data[:LEGACY_CHANNEL_SECTION_BYTES])
-                    + b'\xFF' * (CHANNEL_SECTION_BYTES - LEGACY_CHANNEL_SECTION_BYTES)
+                    + b'\xFF' * (CHANNEL_SECTION_BYTES -
+                                 LEGACY_CHANNEL_SECTION_BYTES)
                     + bytes(data[LEGACY_CHANNEL_SECTION_BYTES:])
                     + b'\xFF' * ZONE_NAME_SEGMENT_BYTES)
             self._mmap = memmap.MemoryMapBytes(data)
         try:
             self._image = RadioImage.from_bytes(data)
         except ValueError as exc:
-            raise errors.RadioError(f'Failed to parse memory map: {exc}') from exc
+            raise errors.RadioError(
+                f'Failed to parse memory map: {exc}') from exc
         self._memory_cache.clear()
         self._parse_memobj()
         self._log_channel_extra()
@@ -6431,7 +6937,11 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             run = bytearray()
 
     def _refresh_mmap(self) -> None:
-        """Copy edits held in the :class:`RadioImage` back into CHIRP's memory map."""
+        """Copy edits held in the :class:`RadioImage` into CHIRP's memory map.
+
+        CHIRP saves that memory map (:meth:`save_mmap`); :meth:`sync_out`
+        uploads straight from the image.
+        """
         if self._image is None:
             return
         self._mmap = memmap.MemoryMapBytes(_build_clone_payload(self._image))
@@ -6441,8 +6951,8 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         """Return the memory map, refreshed from the current image.
 
         Returns:
-            memmap.MemoryMapBytes: ``self._mmap``, rebuilt from the image when one
-            is loaded.
+            memmap.MemoryMapBytes: ``self._mmap``, rebuilt from the image when
+            one is loaded.
 
         Raises:
             ValueError: If the image cannot be serialised.
@@ -6478,7 +6988,7 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             bytes: The ``APRS_SEGMENT_BYTES`` (128) bytes of the APRS block.
         """
         start = sum(seg.length for seg in DEFAULT_SEGMENTS[:6])
-        return bytes(payload[start : start + DEFAULT_SEGMENTS[6].length])
+        return bytes(payload[start: start + DEFAULT_SEGMENTS[6].length])
 
     def _write_options(self) -> dict:
         """Decide which optional parts of the image to write.
@@ -6503,8 +7013,12 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             if getattr(self, '_aprs_original', None) is not None:
                 write_aprs = self._aprs_bytes(payload) != self._aprs_original
             original_high = getattr(self, '_high_channels_original', None)
-            if (original_high is not None and not getattr(self, '_legacy_960', False)
-                    and bytes(payload[LEGACY_CHANNEL_SECTION_BYTES:0x7C00]) != original_high):
+            if (
+                original_high is not None
+                and not getattr(self, '_legacy_960', False)
+                and bytes(payload[LEGACY_CHANNEL_SECTION_BYTES:0x7C00])
+                != original_high
+            ):
                 channel_bytes = 0x7C00
         return {
             'write_zone_names': getattr(self, '_zone_names_valid', False),
@@ -6525,7 +7039,8 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             bool: ``True`` for All CH Mode, otherwise ``False``.
         """
         image = self._image
-        function = getattr(image, 'function', None) if image is not None else None
+        function = getattr(image, 'function',
+                           None) if image is not None else None
         if function is None:
             return False
         try:
@@ -6548,7 +7063,9 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         """
         if self._all_channels_mode():
             return []
-        return [RT950ProZoneRadio(self, zone) for zone in range(1, ZONE_COUNT + 1)]
+        return [
+            RT950ProZoneRadio(self, zone) for zone in range(1, ZONE_COUNT + 1)
+        ]
 
     def sync_in(self):  # type: ignore[override]
         """Download the complete image from the radio.
@@ -6575,7 +7092,8 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         except Exception:  # pylint: disable=broad-exception-caught
             status = None
         if status is not None and hasattr(self, "status_fn"):
-            blocks_per_segment = [seg.length // READ_BLOCK for seg in DEFAULT_SEGMENTS]
+            blocks_per_segment = [seg.length //
+                                  READ_BLOCK for seg in DEFAULT_SEGMENTS]
             seg_labels = [
                 "Channels",
                 "VFO settings",
@@ -6609,7 +7127,8 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
                         per_block = max(1, READ_BLOCK // CHANNEL_SIZE)
                         start_ch = offset_blocks * per_block + 1
                         end_ch = min(start_ch + per_block - 1, CHANNEL_COUNT)
-                        status.msg = f"{direction} channels {start_ch:03d}-{end_ch:03d}…"
+                        status.msg = (f"{direction} channels "
+                                      f"{start_ch:03d}-{end_ch:03d}…")
                     else:
                         status.msg = f"{direction} {seg_labels[seg_idx]}…"
                     status.cur = done
@@ -6667,8 +7186,10 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
                 "APRS settings",
                 "Zone names",
             ]
-            plan_segments, _ = _build_write_plan(payload, **self._write_options())
-            blocks_per_segment = [seg.length // READ_BLOCK for seg in plan_segments]
+            plan_segments, _ = _build_write_plan(
+                payload, **self._write_options())
+            blocks_per_segment = [seg.length //
+                                  READ_BLOCK for seg in plan_segments]
             opts = self._write_options()
             seg_labels = [all_labels[index] for index, _ in _WRITE_PLAN
                           if (index != 7 or opts['write_zone_names'])
@@ -6696,7 +7217,9 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
                         per_block = max(1, READ_BLOCK // CHANNEL_SIZE)
                         start_ch = offset_blocks * per_block + 1
                         end_ch = min(start_ch + per_block - 1, CHANNEL_COUNT)
-                        status.msg = f"Writing channels {start_ch:03d}-{end_ch:03d}…"
+                        status.msg = (
+                            f"Writing channels {start_ch:03d}-{end_ch:03d}…"
+                        )
                     else:
                         status.msg = f"Writing {seg_labels[seg_idx]}…"
                     status.cur = done
@@ -6714,9 +7237,11 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         except Exception as exc:  # pylint: disable=broad-exception-caught
             if 'cmd 0x58' in str(exc):
                 raise errors.RadioError(
-                    'All channels, settings and zone names were written, but the '
-                    'radio did not acknowledge the APRS block (cmd 0x58); APRS '
-                    'changes may NOT be saved. Power-cycle the radio and read back.') from exc
+                    'All channels, settings and zone names were written, '
+                    'but the radio did not acknowledge the APRS block '
+                    '(cmd 0x58); APRS changes may NOT be saved. Power-cycle '
+                    'the radio and read back.'
+                ) from exc
             raise errors.RadioError(f'Clone write failed: {exc}') from exc
         self._mmap = memmap.MemoryMapBytes(payload)
         self._parse_memobj()
@@ -6776,7 +7301,10 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         if walker is None:
             raise errors.RadioError('Settings container missing walk()')
         for element in walker():
-            if not (isinstance(element, RadioSetting) and element.has_apply_callback()):
+            if not (
+                isinstance(element, RadioSetting)
+                and element.has_apply_callback()
+            ):
                 continue
             # CHIRP marks a value as changed once the user edits it; unchanged
             # settings are skipped, so a value the driver cannot show exactly
@@ -6862,13 +7390,16 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
 
         Mode is ``AM`` for AM channels, otherwise ``NFM`` or ``FM`` from the
         bandwidth; skip is ``S`` when the channel is not in the scan list.
+        Trailing spaces of the name are removed, leading spaces are kept,
+        matching CHIRP's test comparison ``filter_name(name).rstrip()``.
 
         Args:
             number: CHIRP memory number.
             channel: The channel record.
 
         Returns:
-            chirp_common.Memory: The memory (``empty`` if ``rx_hz`` is ``None``).
+            chirp_common.Memory: The memory (``empty`` if ``rx_hz`` is
+            ``None``).
         """
         mem = chirp_common.Memory()
         mem.number = number
@@ -6877,14 +7408,15 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             return mem
         mem.freq = channel.rx_hz
         mem.empty = False
-        mem.name = (channel.name or "").strip()
+        mem.name = (channel.name or "").rstrip()
         self._apply_offset(mem, channel)
         self._apply_tones(mem, channel)
         if channel.rx_modulation is Modulation.AM:
             mem.mode = "AM"
         else:
             mem.mode = "NFM" if channel.bandwidth is Bandwidth.NARROW else "FM"
-        mem.power = _POWER_ENUM_TO_CHIRP.get(channel.power, _CHIRP_POWER_LEVELS[0])
+        mem.power = _POWER_ENUM_TO_CHIRP.get(
+            channel.power, _CHIRP_POWER_LEVELS[0])
         mem.skip = "" if channel.scan_add else "S"
         mem.extra = _build_memory_extra(channel)
         return mem
@@ -6910,7 +7442,7 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             mem.duplex = "split"
             mem.offset = channel.tx_hz
             return
-        diff = channel.tx_hz - channel.rx_hz
+        diff = channel.tx_hz - (channel.rx_hz or 0)
         mem.duplex = "+" if diff > 0 else "-"
         mem.offset = abs(diff)
 
@@ -6939,7 +7471,10 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         mem.dtcs_polarity = "NN"
         mem.tmode = ""
         chirp_common.split_tone_decode(
-            mem, _tone_to_chirp(channel.tx_tone), _tone_to_chirp(channel.rx_tone))
+            mem,
+            _tone_to_chirp(channel.tx_tone),
+            _tone_to_chirp(channel.rx_tone),
+        )
 
     def _apply_memory_to_channel(self, mem, channel: ChannelRecord) -> None:
         """Copy a CHIRP ``Memory`` into a channel record.
@@ -6970,20 +7505,25 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
             channel.tx_hz = mem.offset
         else:
             channel.tx_hz = mem.freq
-        channel.name = (mem.name or "").strip()
+        channel.name = (mem.name or "").rstrip()
         self._update_tones_from_memory(mem, channel)
 
         extras = _extract_memory_extra(mem)
-        scrambler_raw = extras.get('scrambler', getattr(mem, '_rt950_scrambler', None))
-        encryption_raw = extras.get('encryption', getattr(mem, '_rt950_encryption', None))
+        scrambler_raw = extras.get(
+            'scrambler', getattr(mem, '_rt950_scrambler', None))
+        encryption_raw = extras.get(
+            'encryption', getattr(mem, '_rt950_encryption', None))
         try:
-            channel.scrambler = int(scrambler_raw)
+            # None raises TypeError, handled below.
+            channel.scrambler = int(scrambler_raw)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             channel.scrambler = 0
         if channel.scrambler < 0 or channel.scrambler > 8:
             channel.scrambler = 0
         try:
-            channel.encryption = int(encryption_raw)
+            # None raises TypeError, handled below.
+            channel.encryption = int(
+                encryption_raw)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             channel.encryption = 0
         if channel.encryption not in (0, 1, 2, 3):
@@ -7008,7 +7548,9 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
         elif in_low_hf:
             # Low HF: FM only
             channel.rx_modulation = Modulation.FM
-            channel.bandwidth = Bandwidth.NARROW if mode == "NFM" else Bandwidth.WIDE
+            channel.bandwidth = (
+                Bandwidth.NARROW if mode == "NFM" else Bandwidth.WIDE
+            )
         else:
             # Default behavior for VHF/UHF
             if mode == "AM":
@@ -7016,7 +7558,9 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
                 channel.bandwidth = Bandwidth.WIDE
             else:
                 channel.rx_modulation = Modulation.FM
-                channel.bandwidth = Bandwidth.NARROW if mode == "NFM" else Bandwidth.WIDE
+                channel.bandwidth = (
+                    Bandwidth.NARROW if mode == "NFM" else Bandwidth.WIDE
+                )
         if isinstance(mem.power, chirp_common.PowerLevel):
             key = str(mem.power).upper()
         elif isinstance(mem.power, str) and mem.power:
@@ -7038,13 +7582,25 @@ class RT950ProRadio(chirp_common.CloneModeRadio):
 
         Args:
             mem: The CHIRP ``Memory`` to read.
-            channel: The channel record whose ``tx_tone``/``rx_tone`` are replaced.
+            channel: The channel record whose ``tx_tone``/``rx_tone`` are
+                replaced.
         """
         tx_spec, rx_spec = chirp_common.split_tone_encode(mem)
         channel.tx_tone = _tone_from_chirp(*tx_spec)
         channel.rx_tone = _tone_from_chirp(*rx_spec)
 
-class RT950ProZoneRadio(RT950ProRadio):  # pylint: disable=too-many-ancestors
+
+@directory.register
+class RT950ProDriver(RT950ProRadio):  # pylint: disable=too-many-ancestors
+    """The class registered in CHIRP's driver directory.
+
+    :class:`RT950ProRadio` itself is not registered. The zone sub-devices
+    (:class:`RT950ProZoneRadio`) derive from this class, so CHIRP can find
+    their registered parent (``directory.registered_class``).
+    """
+
+
+class RT950ProZoneRadio(RT950ProDriver):  # pylint: disable=too-many-ancestors
     """One zone of the radio, shown by CHIRP as its own memory tab.
 
     Memory *n* (1-99) in zone *z* is channel ``(z - 1) * 99 + n`` of the
@@ -7087,7 +7643,8 @@ class RT950ProZoneRadio(RT950ProRadio):  # pylint: disable=too-many-ancestors
         self._memory_cache = parent._memory_cache
         """The parent's memory cache, shared so both views stay in step."""
         self.errors = []
-        """Error list that CHIRP expects on every radio object (CHIRP attribute)."""
+        """Error list that CHIRP expects on every radio object (CHIRP
+        attribute)."""
 
     @property
     def _image(self):  # type: ignore[override]
@@ -7107,8 +7664,8 @@ class RT950ProZoneRadio(RT950ProRadio):  # pylint: disable=too-many-ancestors
         """Return the parent's features limited to one zone (memories 1-99).
 
         Returns:
-            chirp_common.RadioFeatures: The parent's features with memory bounds
-            1-99 and no sub-devices (static or dynamic) or settings.
+            chirp_common.RadioFeatures: The parent's features with memory
+            bounds 1-99 and no sub-devices (static or dynamic) or settings.
 
         Raises:
             RadioError: If CHIRP is not available.
@@ -7145,7 +7702,8 @@ class RT950ProZoneRadio(RT950ProRadio):  # pylint: disable=too-many-ancestors
         """
         _require_chirp("get_memory")
         if not 1 <= number <= ZONE_SIZE:
-            raise errors.RadioError(f"Memory {number} out of range 1-{ZONE_SIZE}")
+            raise errors.RadioError(
+                f"Memory {number} out of range 1-{ZONE_SIZE}")
         mem = self._parent.get_memory(self._first + number).dupe()
         mem.number = number
         return mem
@@ -7162,7 +7720,8 @@ class RT950ProZoneRadio(RT950ProRadio):  # pylint: disable=too-many-ancestors
         """
         _require_chirp("set_memory")
         if not 1 <= mem.number <= ZONE_SIZE:
-            raise errors.RadioError(f"Memory {mem.number} out of range 1-{ZONE_SIZE}")
+            raise errors.RadioError(
+                f"Memory {mem.number} out of range 1-{ZONE_SIZE}")
         # CHIRP passes a frozen Memory: never modify it, work on a copy.
         glob = mem.dupe()
         glob.number = self._first + mem.number
@@ -7186,15 +7745,6 @@ class RT950ProZoneRadio(RT950ProRadio):  # pylint: disable=too-many-ancestors
             None: The parent's :meth:`save_mmap` returns nothing.
         """
         return self._parent.save_mmap(filename)
-
-
-@directory.register
-class RT950ProDriver(RT950ProRadio):  # pylint: disable=too-many-ancestors
-    """The class registered in CHIRP's driver directory.
-
-    :class:`RT950ProRadio` itself is not registered; it is the shared base
-    of this class and of :class:`RT950ProZoneRadio`.
-    """
 
 
 DRIVER_CLASS = RT950ProDriver  # pylint: disable=invalid-name

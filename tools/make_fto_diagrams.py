@@ -317,8 +317,9 @@ def classes() -> str:
     # inheritance (hollow triangle at the parent)
     line((165, ry), (165, boxes["clone"][1] + boxes["clone"][3]), "tri")
     line((140, boxes["drv"][1]), (140, ry + rh), "tri")
-    line((zx + 40, zy), (rx + rw - 40, ry + rh), "tri")
-    s.append(_text(zx + 46, zy - 30, "inherits", 11, color=MUTED))
+    dx, dy, dw, _dh = boxes["drv"]
+    line((zx, zy + 24), (dx + dw, dy + 24), "tri")
+    s.append(_text((zx + dx + dw) / 2, zy + 16, "inherits", 11, color=MUTED))
     # zone -> parent (delegation)
     line((zx + 170, zy), (rx + rw, ry + rh - 30), "arr", dash=True)
     s.append(_text(zx + 150, zy - 12, "_parent: delegates get/set_memory", 11, color=MUTED))
