@@ -10,7 +10,7 @@ Base: experimental driver by 2E0NBS (NathanBarguss/Chirp_Radtel-RT-950-Pro @254d
 - No dependencies other than CHIRP (with pyserial); pytest only for the tests; Python ≥ 3.10.
 
 ## Code quality (2026-10-18)
-- pylint 10.00/10 (default settings, max. 100 characters), pydocstyle Google convention clean, pydoc works with and without CHIRP and without pyserial. Without CHIRP the radio cannot be used: `get_features`, `get_settings`, `get_memory` and `set_memory` raise `RadioError` (0.1.6).
+- pylint 10.00/10 (default settings), max. 79 characters (CHIRP style), pydocstyle Google convention clean, pydoc works with and without CHIRP and without pyserial. Without CHIRP the radio cannot be used: `get_features`, `get_settings`, `get_memory` and `set_memory` raise `RadioError` (0.1.6).
 - One `__all__` with the complete public API (previously the last `__all__ = ["RT950ProRadio"]` overwrote the others, so pydoc showed only that class).
 - Google-style docstrings for all classes, functions (including private and nested ones, and the CHIRP stand-ins) and module constants; since 0.1.6 enforced by `tools/check_docstrings.py` for the driver, `tools/*.py` and `docs/build.py`.
 - Behaviour demonstrably unchanged: an AST diff without docstrings shows only intended changes; an old/new comparison through real CHIRP (read, memories, set_memory, zones, settings, write plan) is byte-identical.

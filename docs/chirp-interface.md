@@ -9,7 +9,7 @@ in [`memory-map.md`](memory-map.md) and the wire protocol in
 
 | | |
 |---|---|
-| Driver | `radtel_rt950pro.py`, version 0.1.9 (2026-12-04) |
+| Driver | `radtel_rt950pro.py`, version 0.2.0 (2026-12-05) |
 | CHIRP reference | `kk7ds/chirp` at commit `0a9be8e` (2026-10-17), wxPython UI (`chirp/wxui`); the rebuild of the editor after a volatile setting (§7.4) checked at commit `c604141` (2026-10-23) |
 | Radio | Radtel RT-950 Pro, firmware 0.29 (10 zones × 99 channels) |
 
@@ -30,7 +30,7 @@ only memory list; see §7.4):
 
 | Object | Role towards CHIRP |
 |---|---|
-| `RT950ProDriver` | The class registered with `@directory.register`. CHIRP instantiates it for *Download*, for *Open* of an `.img` file, and keeps it as the radio behind the editor. It adds nothing to `RT950ProRadio`. |
+| `RT950ProDriver` | The class registered with `@directory.register`. CHIRP instantiates it for *Download*, for *Open* of an `.img` file, and keeps it as the radio behind the editor. It adds nothing to `RT950ProRadio`. The zone sub-devices derive from it, so `directory.registered_class` finds their registered parent. |
 | `RT950ProRadio` | Shared base class with all behaviour: clone (`sync_in`/`sync_out`), image handling (`process_mmap`, `get_mmap`, `save_mmap`), memories 1–990, settings, sub-devices. Subclass of `chirp_common.CloneModeRadio`. |
 | `RT950ProZoneRadio` | One object per zone (10), only in Zone CH Mode. CHIRP shows each as a memory tab with memories 1–99. It owns no data: every call is mapped to the parent's memory `(zone − 1) × 99 + n`. |
 
@@ -82,7 +82,7 @@ The directory id built by CHIRP (`radio_class_id`) is `Radtel_RT-950_Pro`.
 | `valid_characters` | `chirp_common.CHARSET_ASCII` | same |
 | `valid_modes` | `FM`, `NFM`, `AM` | same |
 | `valid_tmodes` | `""`, `Tone`, `TSQL`, `DTCS`, `Cross` | same |
-| `has_cross`, `valid_cross_modes` | `True`, `chirp_common.CROSS_MODES` | same |
+| `has_cross`, `valid_cross_modes` | `True`, `chirp_common.CROSS_MODES` without `Tone->` (same as `Tone`) | same |
 | `valid_duplexes` | `""`, `+`, `-`, `split` (`can_odd_split`) | same |
 | `valid_dtcs_pols` | `NN`, `NR`, `RN`, `RR` | same |
 | `valid_dtcs_codes` | `chirp_common.DTCS_CODES` | same |
@@ -99,7 +99,9 @@ step checks, so a frequency such as UK CB 27.60125 MHz (10 kHz raster,
 (108–137 MHz) still applies: there a frequency must be on the 25 kHz or
 8.33 kHz raster, so e.g. 118.020 MHz is refused. The driver's own
 `validate_memory()` adds an error for an RX or TX frequency that is not a
-multiple of 10 Hz, before `set_memory()` would fail on it. Up to 0.1.7 the
+multiple of 10 Hz, before `set_memory()` would fail on it. Since 0.2.0 it
+also adds a warning where `set_memory()` changes the mode (AM at 18–64 MHz
+becomes FM, FM/NFM at 118–137 MHz becomes AM). Up to 0.1.7 the
 driver set `valid_tuning_steps` to 2.5–25 kHz, which refused such channels
 (issue 12180).
 
@@ -349,7 +351,7 @@ after the image is saved and reopened.
 | `empty` | `True` when `rx_hz` is `None` (RX frequency bytes all `0x00`/`0xFF`); nothing else is filled |
 | `freq` | `rx_hz` |
 | `duplex`, `offset` | TX missing or equal to RX → `""`, 0; RX and TX in different bands of `VALID_BANDS` (`chirp_common.is_split`) → `split`, TX frequency; otherwise TX above RX → `+`, difference; TX below RX → `-`, difference |
-| `name` | `name`, stripped |
+| `name` | `name`, trailing spaces removed |
 | `tmode`, `rtone`, `ctone`, `dtcs`, `rx_dtcs`, `dtcs_polarity` | see §8.3 |
 | `mode` | `AM` if `rx_modulation` is AM, else `NFM` (narrow) or `FM` (wide) |
 | `power` | `PowerLevel` → Low / Medium / High |
@@ -368,7 +370,7 @@ byte (§9).
 | `rx_hz`, `tx_hz`, `name` | empty memory: `None`, `None`, `""` (other fields unchanged) |
 | `rx_hz` | `freq` |
 | `tx_hz` | `+`: freq + offset; `-`: freq − offset; `split`: offset; else freq |
-| `name` | `name`, stripped (encoded later as GB2312, max. 12 bytes) |
+| `name` | `name`, trailing spaces removed (encoded later as GB2312, max. 12 bytes) |
 | `tx_tone`, `rx_tone` | see §8.3 |
 | `scrambler` | `extra['scrambler']`, 0–8, otherwise 0 |
 | `encryption` | `extra['encryption']`, 0–3, otherwise 0 |
@@ -383,7 +385,8 @@ byte (§9).
 
 Both directions use CHIRP's own helpers, so every CHIRP tone mode
 including `Cross` is supported (`has_cross = True`, `valid_cross_modes` =
-`chirp_common.CROSS_MODES`).
+`chirp_common.CROSS_MODES` without `Tone->`, which is the same as `Tone`
+and is read back as `Tone`).
 
 Radio → CHIRP (`_apply_tones`): each radio tone becomes a CHIRP tone spec
 (`_tone_to_chirp`) and `chirp_common.split_tone_decode` picks the mode:
