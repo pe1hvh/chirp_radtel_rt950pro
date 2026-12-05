@@ -166,6 +166,7 @@ python docs/build.py        # HTML in ./site
 | `tools/ident_dump.py` | read-only: shows every byte of the radio's handshake answers and searches them for the firmware version |
 | `tools/check_docstrings.py` | reports every module, class and function without a docstring, nested ones included |
 | `tools/make_sample_image.py` | sample `.img` with two invented zones |
+| `tools/make_chirp_pr.py` | puts the driver (with a GPLv3 header) and a neutral test image into a CHIRP checkout, for a pull request |
 | `tools/chirp_list_left.py` | optional CHIRP patch: zone list on the left |
 | `tools/seqsvg.py` | renders sequence diagrams as SVG (used by `make_diagrams.py`) |
 | `tools/make_diagrams.py` | generates the sequence diagrams in `docs/diagrams` |
@@ -180,6 +181,17 @@ CHIRP_SRC=~/src/chirp python3 -m pytest tests
 ```
 
 The tests use a neutral, invented two-zone channel set (`tests/sample.py`).
+
+The driver also passes CHIRP's own checks. To run them, put it into a CHIRP
+checkout and run CHIRP's test environments there:
+
+```
+python3 tools/make_chirp_pr.py ~/src/chirp
+cd ~/src/chirp
+tox -e style
+tox -e unit
+tox -e driver -- -k RT-950
+```
 
 ## Origin and credits
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.0 — 2026-12-05
+
+Ready for submission to CHIRP: the driver passes CHIRP's style check
+(flake8, 79 characters), mypy, `tools/check_commit.sh` and CHIRP's own
+driver tests (`tests/test_drivers.py`). The code was reformatted; its
+behaviour changes only in the first four points under Changed.
+
+### Added
+- `tools/make_chirp_pr.py`: copies the driver into a CHIRP checkout with a
+  GPLv3 header (CHIRP accepts no other licence text) and writes the
+  neutral sample set as `tests/images/Radtel_RT-950_Pro.img`. The code is
+  copied unchanged.
+- `tests/test_chirp_requirements.py`: tests for the changes CHIRP's checks
+  require.
+
+### Changed
+- `validate_memory` warns where `set_memory` changes the mode because of
+  the band rules: AM at 18-64 MHz is stored as FM, FM/NFM at 118-137 MHz
+  (airband) as AM. The band rules themselves are unchanged; CHIRP now
+  shows the change instead of the driver making it silently.
+- Channel names keep leading spaces; only trailing spaces are removed
+  (CHIRP's driver tests compare names as `filter_name(name).rstrip()`).
+- The cross mode `Tone->` is no longer offered: it is the same as tone
+  mode `Tone` and was read back as `Tone`.
+- `RT950ProZoneRadio` derives from the registered `RT950ProDriver` (was
+  `RT950ProRadio`), so CHIRP can find the registered parent of the zone
+  sub-devices.
+- Line length 79 characters (was 100), as CHIRP requires; type
+  annotations adjusted for CHIRP's mypy check.
+
 ## 0.1.9 — 2026-12-04
 
 Seven settings added in vendor CPS v1.3.x, under Function Settings in CHIRP,

@@ -108,10 +108,16 @@ def test_mixed_tones_are_shown_as_cross_and_written_back(rx_tone, tx_tone, cross
 
 
 def test_features_offer_cross_modes():
-    """The driver announces Cross and all its cross modes to CHIRP."""
+    """The driver announces Cross and every cross mode except ``Tone->``.
+
+    ``Tone->`` (TX tone, no RX tone) is the same as tone mode ``Tone`` and
+    is read back as ``Tone``, which CHIRP's driver tests reject for a
+    cross mode.
+    """
     features = load(blank_image()).get_features()
     assert "Cross" in features.valid_tmodes
-    assert set(features.valid_cross_modes) == set(chirp_common.CROSS_MODES)
+    assert set(features.valid_cross_modes) == (
+        set(chirp_common.CROSS_MODES) - {"Tone->"})
 
 
 def test_set_memory_does_not_change_the_callers_memory():
