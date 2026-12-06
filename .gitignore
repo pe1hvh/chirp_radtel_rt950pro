@@ -4,5 +4,6 @@ __pycache__/
 *.img
 *.dat
 rt950_dump_*.txt
-site/
+rt950pro-raw-*.bin
 doclint.txt
+site/
