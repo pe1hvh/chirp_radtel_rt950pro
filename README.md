@@ -115,4 +115,4 @@ python3 docs/build.py        # HTML in ./site
 GNU General Public License version 3 or later, the licence of CHIRP; see
 [LICENSE](LICENSE). Copyright © 2026 PE1HVH.
 
-73 de PE1HVH
+73' de PE1HVH

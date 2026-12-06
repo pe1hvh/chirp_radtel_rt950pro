@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# The four parts (model, reading, inheritance, rendering) form one generator
+# and share private helpers; splitting the file would only scatter them.
+# pylint: disable=too-many-lines
 """Generate API reference pages from Python source, without importing it.
 
 Used by ``docs/build.py``. The source is read with :mod:`ast` and
@@ -43,6 +46,7 @@ __all__ = [
     "mro",
     "docstring_html",
     "render_api",
+    "outline",
 ]
 
 # ===========================================================================
@@ -911,6 +915,19 @@ def _classes(layer: Layer, partial: Dict[str, List[str]], src: SourceFile,
     return body
 
 
+def _slug(title: str) -> str:
+    """Return the HTML id of a layer heading.
+
+    Args:
+        title: Layer title, e.g. ``"2. Link"``.
+
+    Returns:
+        ``layer-`` plus the lower-case title with non-word runs as ``-``,
+        e.g. ``layer-2-link``.
+    """
+    return "layer-" + re.sub(r"\W+", "-", title.lower()).strip("-")
+
+
 def _layer_html(layer: Layer, partial: Dict[str, List[str]], src: SourceFile,
                 url: str, shown: Set[str]) -> Tuple[str, str]:
     """Render one layer: its contents entry and its body.
@@ -925,7 +942,7 @@ def _layer_html(layer: Layer, partial: Dict[str, List[str]], src: SourceFile,
     Returns:
         ``(menu item, body)`` as HTML.
     """
-    slug = "layer-" + re.sub(r"\W+", "-", layer.title.lower()).strip("-")
+    slug = _slug(layer.title)
     menu = _Menu()
     body = [f'<h2 id="{slug}">{html.escape(layer.title)}</h2>']
     if layer.intro:
@@ -987,3 +1004,33 @@ def render_api(source: str, spec: PageSpec) -> str:
             f'<nav class="apimenu"><div class="legend">{legend}</div>{buttons}'
             f'<ul>{"".join(item for item, _ in parts)}</ul></nav>'
             + "\n".join(body for _, body in parts))
+
+
+def outline(source: str, spec: PageSpec) -> List[Tuple[str, str, list]]:
+    """Return the contents of an API page for the site menu.
+
+    Args:
+        source: Python source text.
+        spec: What the page shows.
+
+    Returns:
+        One entry per layer, ``(title, anchor, children)``; the children
+        are the layer's classes and functions, ``(name, anchor, [])``.
+
+    Raises:
+        SyntaxError: If the source cannot be parsed.
+        KeyError: If the spec names an object that is not in the source.
+    """
+    src = read_source(source)
+    if spec.layers:
+        layers = _select(src, spec)
+    else:
+        layers = [(layer, {}) for layer in _by_banner(src)]
+    result = []
+    for layer, partial in layers:
+        slug = _slug(layer.title)
+        children = [(name, name, []) for name in partial]
+        children += [(cls.name, cls.name, []) for cls in layer.classes]
+        children += [(f.name, f.name, []) for f in layer.functions]
+        result.append((layer.title, slug, children))
+    return result
