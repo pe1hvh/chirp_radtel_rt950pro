@@ -1,0 +1,50 @@
+# Check the measurement tools: every object documented, lint clean, tests pass.
+# The tools need no radio for this; the tests use a simulated radio.
+name: checks
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install pydocstyle "pydoclint>=0.11,<0.13" pylint pytest pyserial "markdown>=3.5,<4"
+
+      - name: Every module, class and function has a docstring
+        run: python tools/check_docstrings.py tools/*.py docs/build.py tests/*.py
+
+      - name: pydocstyle (Google)
+        run: pydocstyle --convention=google tools docs/build.py tests
+
+      - name: pydoclint (Google)
+        # DOC106/107: type hints are in the signatures; DOC502/503:
+        # exceptions raised by called code are checked in review.
+        run: |
+          pydoclint --style=google --skip-checking-short-docstrings=False \
+            --arg-type-hints-in-docstring=False --check-return-types=False \
+            --check-yield-types=False --check-class-attributes=False \
+            --allow-init-docstring=True tools docs/build.py 2>&1 \
+            | grep -E "DOC[0-9]+:" | grep -vE "DOC(106|107|502|503):" \
+            > doclint.txt || true
+          cat doclint.txt
+          test ! -s doclint.txt
+
+      - name: pylint
+        run: pylint --max-line-length=100 --fail-under=10 tools docs/build.py
+
+      - name: Tests
+        run: python -m pytest -q -p no:cacheprovider tests

@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.3.0 — 2026-12-06
+
+This repository now holds documentation and measurement tools only. The
+standalone driver `radtel_rt950pro.py` is replaced by the RT-950 Pro driver
+in CHIRP's `radtel_rt900.py` (class `RT950Pro`, a subclass of the RT-920
+driver), developed in the fork pe1hvh/chirp, branch
+`radtel-rt950pro-zonetabs`. Versions 0.1.0–0.2.0 below describe the
+standalone driver.
+
+### Added
+- `docs/chirp-driver.md`: the RT-950 Pro in CHIRP: tabs, zone tabs and
+  Channel Divide, settings, safety measures, use before the merge, CHIRP's
+  checks.
+- `tools/rt950link.py`: read-only implementation of the clone protocol
+  (handshake, block reads, XOR), without CHIRP; it has no write command.
+- `tools/compare_dumps.py`: compares a raw dump with a CHIRP image, or two
+  raw dumps byte by byte by radio address.
+- `.github/workflows/checks.yml`: docstring checks, pylint and the tests on
+  every push.
+- `docs/build.py` and `.github/workflows/docs.yml`: the website on GitHub
+  Pages is now built from the Markdown documents (`README.md` as start
+  page, `docs/*.md`, `CHANGELOG.md`), with one menu; the build stops on a
+  broken link. The old address `radtel_rt950pro.html` forwards to the start
+  page.
+- Tests for all tools with a simulated radio (`tests/conftest.py`).
+
+### Changed
+- `tools/raw_dump.py`, `tools/ident_dump.py` and `tools/find_zone_names.py`
+  use `tools/rt950link.py` instead of the standalone driver. The raw dump
+  layout is unchanged (35456 bytes), so older dumps can still be compared.
+- `docs/memory-map.md`: complete map as used by the CHIRP driver: channel
+  record bits, VFO area `0x8000–0x80FF` and the radio's own state at
+  `0x8080`, all function settings, DTMF (speeds, code groups), FM/AM/SSB at
+  `0xB000` and names at `0xD000`, APRS fields with the CPS lists, and the
+  CPS display of the steps 10/50/100/500 Hz.
+- `docs/protocol.md`: the `M` step is required before the `SEND` frame;
+  key selection, CHIRP's fixed key, fingerprint check, timing and write
+  order of CHIRP.
+- `docs/status.md`: tests A–E of the CHIRP driver on the radio, sources,
+  risks and open points.
+- `README.md` rewritten for the documentation repository.
+- Licence: GNU GPL version 3 or later, as CHIRP (`LICENSE` is CHIRP's
+  `COPYING`); was MIT. The MIT-licensed code of the original driver is no
+  longer in the repository.
+
+### Removed
+- The standalone driver `radtel_rt950pro.py` and its tests.
+- `docs/chirp-interface.md`, `docs/fto.md`, `docs/diagrams/` and the
+  generated API documentation of the standalone driver (pdoc,
+  `docs/templates/`).
+- `docs/rt950pro-chirp-geheugenkaart.md` (an older Dutch copy of
+  `docs/status.md`).
+- `tools/make_chirp_pr.py`, `tools/make_sample_image.py`,
+  `tools/make_diagrams.py`, `tools/make_fto_diagrams.py`,
+  `tools/seqsvg.py`: only used for the standalone driver.
+
 ## 0.2.0 — 2026-12-05
 
 Ready for submission to CHIRP: the driver passes CHIRP's style check

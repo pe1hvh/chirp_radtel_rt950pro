@@ -4,7 +4,7 @@ import glob
 import os
 import sys
 
-from sample import ROOT
+from conftest import ROOT
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import check_docstrings  # noqa: E402
@@ -60,9 +60,9 @@ def test_main_exit_status(tmp_path, capsys):
 
 
 def test_repository_is_fully_documented():
-    """The driver, the tools and the documentation build pass the check."""
-    files = [os.path.join(ROOT, "radtel_rt950pro.py"), os.path.join(ROOT, "docs", "build.py")]
-    files += sorted(glob.glob(os.path.join(ROOT, "tools", "*.py")))
+    """Every tool and the site build pass the check."""
+    files = sorted(glob.glob(os.path.join(ROOT, "tools", "*.py")))
+    files.append(os.path.join(ROOT, "docs", "build.py"))
     assert check_docstrings.main(files) == 0
 
 

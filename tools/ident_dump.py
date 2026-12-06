@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Show every byte the RT-950 Pro returns during the clone handshake. READ-ONLY.
 
-The driver keeps only the trimmed model string (for example ``RT-950``)
-and the XOR key from the handshake, and logs the 16-byte answer to ``F``
-at debug level only. This tool runs the driver's own
-:meth:`radtel_rt950pro.CloneSerialTransport.handshake`, records every byte
-sent and received, ends the session with ``E`` and prints each exchange in
+CHIRP checks the answers to ``F`` and ``M`` but does not show them. This
+tool runs the handshake of :mod:`rt950link`, records every byte sent and
+received, ends the session with ``E`` and prints each exchange in
 hexadecimal and ASCII. No memory is read and nothing is written to the
 radio's memory: only the handshake string, ``F``, ``M``, the 25-byte
 ``SEND`` key frame and ``E`` are sent.
@@ -16,7 +14,7 @@ answers are searched for that version in the usual encodings.
 
 Structure:
 
-1. Recording transport: a transport subclass that logs all traffic.
+1. Recording: a trace callback that logs all traffic.
 2. Analysis: hex/ASCII lines and the version search.
 3. Command line: argument parsing and ``main``.
 
@@ -32,12 +30,12 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import radtel_rt950pro as drv  # noqa: E402  pylint: disable=wrong-import-position
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rt950link  # noqa: E402  pylint: disable=wrong-import-position
 
 __all__ = [
     "Exchange",
-    "RecordingTransport",
+    "Recorder",
     "hex_ascii",
     "version_patterns",
     "find_version",
@@ -50,61 +48,26 @@ Exchange = Tuple[str, bytes]
 the bytes exactly as on the wire (not XOR-decoded)."""
 
 # ===========================================================================
-# 1. Recording transport
+# 1. Recording
 # ===========================================================================
 
 
-class RecordingTransport(drv.CloneSerialTransport):
-    """Clone transport that records every byte sent and received.
+class Recorder:  # pylint: disable=too-few-public-methods  # a callable object
+    """Trace callback for :class:`rt950link.Link` that keeps every transfer."""
 
-    Behaves exactly like :class:`radtel_rt950pro.CloneSerialTransport`; the
-    overridden helpers call the originals and only append to
-    :attr:`exchanges`.
-    """
-
-    def __init__(self, *args, **kwargs) -> None:
-        """Create the transport and an empty log.
-
-        Args:
-            *args: Passed unchanged to
-                :class:`radtel_rt950pro.CloneSerialTransport` (the port).
-            **kwargs: Passed unchanged (``logger``, ``rng``).
-        """
-        super().__init__(*args, **kwargs)
+    def __init__(self) -> None:
+        """Start with an empty log."""
         self.exchanges: List[Exchange] = []
         """All transfers in order, as ``(direction, bytes)``."""
 
-    def _write(self, data: bytes) -> None:
-        """Record ``data`` as sent, then send it with the driver's code.
+    def __call__(self, direction: str, data: bytes) -> None:
+        """Append one transfer to :attr:`exchanges`.
 
         Args:
-            data: Raw bytes to write.
-
-        Raises:
-            CloneTransportError: If the port reports a short write.
-            OSError: If the port fails (``serial.SerialException``, including
-                ``serial.SerialTimeoutException`` on a write timeout).
+            direction: ``"TX"`` (sent) or ``"RX"`` (received).
+            data: The bytes as on the wire (not XOR-decoded).
         """
-        self.exchanges.append(("TX", bytes(data)))
-        super()._write(data)
-
-    def _read_exact(self, size: int) -> bytes:
-        """Read with the driver's code, then record what arrived.
-
-        Args:
-            size: Number of bytes to read.
-
-        Returns:
-            Exactly ``size`` bytes as received.
-
-        Raises:
-            CloneTransportError: If the port times out first; nothing is
-                recorded for that read.
-            OSError: If the port fails (``serial.SerialException``).
-        """
-        data = super()._read_exact(size)
-        self.exchanges.append(("RX", data))
-        return data
+        self.exchanges.append((direction, bytes(data)))
 
 
 # ===========================================================================
@@ -208,33 +171,27 @@ def find_version(exchanges: Sequence[Exchange], version: str) -> List[str]:
     return hits
 
 
-def identify(port: str) -> List[Exchange]:
-    """Run the handshake on ``port``, end the session and return the log.
-
-    Opens the port at the driver's default speed (115200 baud), calls the
-    driver's handshake, sends ``E`` and closes the port. On an error the
-    port is still closed, but ``E`` is not sent.
+def identify(port) -> List[Exchange]:
+    """Run the handshake on an open port, end the session and return the log.
 
     Args:
-        port: Serial device of the programming cable, e.g. ``/dev/ttyUSB0``.
+        port: Open serial port (``read``/``write``), see
+            :func:`rt950link.open_port`.
 
     Returns:
-        All transfers in order. If the handshake fails, the exception is
-        raised and the transfers so far are lost; check that the radio is
-        on and not still in clone mode (switch it off and on), then run
-        again.
+        All transfers in order, ``E`` included. If the handshake fails the
+        exception is raised and ``E`` is not sent; switch the radio off and
+        on before the next try.
 
     Raises:
-        drv.CloneTransportError: On a timeout or protocol error, or when
-            pyserial is not installed.
-        OSError: If the port cannot be opened or fails during the transfer
-            (``serial.SerialException`` is a subclass).
+        rt950link.LinkError: On a missing ACK, a timeout or short data.
+        OSError: On a serial port error.
     """
-    config = drv.CloneSerialConfig(port)
-    with RecordingTransport.open(config, logger=drv.LOG) as transport:
-        transport.handshake()
-        transport._write(drv.END_COMMAND)  # pylint: disable=protected-access  # end session
-        return list(transport.exchanges)
+    recorder = Recorder()
+    link = rt950link.Link(port, trace=recorder)
+    link.handshake()
+    link.end()
+    return list(recorder.exchanges)
 
 
 # ===========================================================================
@@ -242,10 +199,10 @@ def identify(port: str) -> List[Exchange]:
 # ===========================================================================
 
 _LABELS = {
-    drv.HANDSHAKE_STRING: "handshake string",
+    rt950link.HANDSHAKE: "handshake string",
     b"F": "F",
     b"M": "M",
-    drv.END_COMMAND: "E (end)",
+    rt950link.END: "E (end)",
 }
 """Readable names for the fixed commands; the random key frame is printed as
 ``SEND key frame``."""
@@ -259,7 +216,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             ``sys.argv[1:]``.
 
     Returns:
-        Exit status: 0 on success, 1 when the handshake failed.
+        Exit status: 0 on success, 1 when the port cannot be opened or the
+        handshake failed.
 
     Raises:
         SystemExit: From argparse: code 2 on invalid arguments (including an
@@ -276,10 +234,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             version_patterns(args.expect)
         except ValueError as exc:
             parser.error(str(exc))
-    print(f"Driver version: {drv.__version__}")
+    print(f"Tool version: {rt950link.__version__}")
     try:
-        exchanges = identify(args.port)
-    except (drv.CloneTransportError, OSError) as exc:
+        port = rt950link.open_port(args.port)
+        try:
+            exchanges = identify(port)
+        finally:
+            port.close()
+    except (rt950link.LinkError, OSError) as exc:
         print(f"Handshake failed: {exc}", file=sys.stderr)
         return 1
     answer = 0
