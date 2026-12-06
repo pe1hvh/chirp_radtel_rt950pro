@@ -10,9 +10,12 @@ driver), developed in the fork pe1hvh/chirp, branch
 standalone driver.
 
 ### Added
-- `docs/chirp-driver.md`: the RT-950 Pro in CHIRP: tabs, zone tabs and
-  Channel Divide, settings, safety measures, use before the merge, CHIRP's
-  checks.
+- `docs/functional-design.md` (part A: purpose, users, functions — tabs,
+  zones and Channel Divide, settings, band rules —, safety rules, use
+  before the merge, out of scope) and `docs/technical-design.md` (part B:
+  constraints, classes and hooks in `RT900BT`, zone tabs, read and write
+  ranges, identification, channels and settings, testing, known issues),
+  as the functional and technical design of the standalone driver was.
 - `tools/rt950link.py`: read-only implementation of the clone protocol
   (handshake, block reads, XOR), without CHIRP; it has no write command.
 - `tools/compare_dumps.py`: compares a raw dump with a CHIRP image, or two
@@ -24,6 +27,17 @@ standalone driver.
   page, `docs/*.md`, `CHANGELOG.md`), with one menu; the build stops on a
   broken link. The old address `radtel_rt950pro.html` forwards to the start
   page.
+- API pages on the site, generated from the source by `docs/apidoc.py`
+  (no import, so CHIRP is not needed): the RT-950 Pro classes in CHIRP's
+  `radtel_rt900.py` (taken from the fork by the docs workflow) with the
+  inheritance, what each method overrides, the inherited members, the
+  constants with their comments and the hooks in `RT900BT`; and one page
+  per tool. Contents menu per page with locks for public and private,
+  counts, Expand all / Collapse all / Hide private.
+- Site menu in groups: *Functional* (functional design, status),
+  *Technical* (technical design, memory map, protocol), *Driver API* and
+  *Tools* (each tool with a short description); each layer of the driver
+  API page links to its chapter in the technical design.
 - Tests for all tools with a simulated radio (`tests/conftest.py`).
 
 ### Changed

@@ -11,6 +11,11 @@
 # overwritten by develop. The old API address radtel_rt950pro.html forwards
 # to the start page.
 #
+# The driver API page is generated from CHIRP's radtel_rt900.py in the fork
+# pe1hvh/chirp, branch radtel-rt950pro-zonetabs (CHIRP_BRANCH below). Run
+# this workflow by hand (Actions -> docs -> Run workflow) after a push to
+# the fork, to refresh that page.
+#
 # One-time setup (already done for the earlier site):
 #   1. Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 #   2. Settings -> Environments -> github-pages -> Deployment branches and
@@ -21,6 +26,10 @@ on:
   push:
     branches: [main, develop]
   workflow_dispatch:
+
+env:
+  CHIRP_BRANCH: radtel-rt950pro-zonetabs
+  CHIRP_SOURCE: ${{ github.workspace }}/chirp/chirp/drivers/radtel_rt900.py
 
 permissions:
   contents: read
@@ -47,6 +56,15 @@ jobs:
           ref: develop
           path: develop
 
+      - name: Checkout the CHIRP fork (driver source only)
+        uses: actions/checkout@v4
+        with:
+          repository: pe1hvh/chirp
+          ref: ${{ env.CHIRP_BRANCH }}
+          path: chirp
+          sparse-checkout: chirp/drivers/radtel_rt900.py
+          sparse-checkout-cone-mode: false
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -58,12 +76,14 @@ jobs:
       # Markdown build, main's own (older) build cannot run; then the site
       # shows develop's build at the root as well.
       - name: Build develop
-        run: python develop/docs/build.py site-develop
+        run: >-
+          python develop/docs/build.py site-develop --branch develop
+          --chirp-branch "$CHIRP_BRANCH"
 
       - name: Build main
         run: |
-          if grep -q "Build the documentation website from the Markdown" main/docs/build.py 2>/dev/null; then
-            python main/docs/build.py site
+          if grep -q "Build the documentation website" main/docs/build.py 2>/dev/null; then
+            python main/docs/build.py site --branch main --chirp-branch "$CHIRP_BRANCH"
           else
             cp -r site-develop site
           fi

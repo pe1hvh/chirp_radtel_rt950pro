@@ -8,7 +8,8 @@ CPS: RT-950PRO_CPS V1.3.3 (20260622).
 The RT-950 Pro driver is class `RT950Pro` in CHIRP's
 `chirp/drivers/radtel_rt900.py`, a subclass of the RT-920 driver, in the
 fork [pe1hvh/chirp](https://github.com/pe1hvh/chirp), branch
-`radtel-rt950pro-zonetabs`. See [chirp-driver.md](chirp-driver.md). It is
+`radtel-rt950pro-zonetabs`. See the [functional design](functional-design.md)
+and the [technical design](technical-design.md). It is
 not yet merged into CHIRP.
 
 The standalone driver `radtel_rt950pro.py` that this repository held until
@@ -87,6 +88,4 @@ Primary source: the start-up notice of CPS V1.3.3.
 - Meaning of `0xB0A0` (the radio sets it after an FM channel is added) and
   of `0x9080–0x90FF`.
 - Whether the `F` answer differs between firmware versions.
-- Why the first APRS restore in test E did not arrive; the cable was
-  probably still held by a virtual machine. The second attempt worked.
 - Pull request to CHIRP from the fork.
