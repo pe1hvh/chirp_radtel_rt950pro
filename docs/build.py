@@ -61,6 +61,7 @@ __all__ = [
     "driver_spec",
     "tool_spec",
     "rewrite_links",
+    "convert",
     "render_page",
     "build",
     "main",
@@ -140,19 +141,35 @@ _TEMPLATE = """<!DOCTYPE html>
 <title>{title} | {site}</title>
 <style>
 body {{ margin: 0; font: 16px/1.55 system-ui, sans-serif; color: #1f2328; }}
-nav.site-nav {{ position: fixed; top: 0; left: 0; bottom: 0; width: 15rem;
+nav.site-nav {{ position: fixed; top: 0; left: 0; bottom: 0; width: 18rem;
       padding: 1.2rem; background: #f6f8fa; border-right: 1px solid #d0d7de;
       overflow-y: auto; box-sizing: border-box; }}
 nav .site {{ font-weight: 600; margin-bottom: 1rem; color: #0066cc; }}
-nav .group {{ margin: 1rem 0 .3rem; font-size: 80%; font-weight: 600;
-             text-transform: uppercase; color: #57606a; }}
+nav.site-nav summary {{ display: flex; align-items: flex-start; cursor: pointer;
+             list-style: none; }}
+nav.site-nav summary::-webkit-details-marker {{ display: none; }}
+nav.site-nav summary::before {{ content: "\\25B8"; flex: none; width: 1rem;
+             padding-top: .25rem; color: #57606a; font-size: 80%; }}
+nav.site-nav details[open] > summary::before {{ content: "\\25BE"; }}
+nav.site-nav summary > a {{ flex: 1; }}
+nav.site-nav details.grp {{ margin: .6rem 0 0; }}
+nav.site-nav details.grp > summary {{ font-size: 80%; font-weight: 600;
+             text-transform: uppercase; color: #57606a; padding: .2rem 0; }}
+nav.site-nav > a {{ margin-left: 1rem; }}
+nav.site-nav details.grp > a {{ margin-left: 1rem; }}
+nav.site-nav ul {{ list-style: none; margin: 0; padding-left: 1rem;
+             font-size: 88%; }}
+nav.site-nav ul a {{ padding: .12rem .4rem; }}
+nav.site-nav ul li > a {{ margin-left: 1rem; }}
+nav.site-nav .navbar {{ margin-bottom: .6rem; font-size: 80%; }}
+nav.site-nav .navbar button {{ font-size: 90%; margin-right: .3rem; }}
 nav.site-nav a {{ display: block; padding: .25rem .4rem; color: #1f2328;
         text-decoration: none; border-radius: 4px; }}
 nav.site-nav a:hover {{ background: #eaeef2; }}
 nav.site-nav a.current {{ background: #0066cc; color: #fff; }}
 nav.site-nav a small {{ display: block; font-size: 75%; color: #57606a; }}
 nav.site-nav a.current small {{ color: #dbe9f7; }}
-main {{ margin-left: 15rem; padding: 1.5rem 2.5rem 4rem; max-width: 62rem; }}
+main {{ margin-left: 18rem; padding: 1.5rem 2.5rem 4rem; max-width: 62rem; }}
 h1, h2, h3 {{ line-height: 1.25; }}
 h1 {{ color: #0066cc; border-bottom: 1px solid #d0d7de; padding-bottom: .3rem; }}
 h2 {{ border-bottom: 1px solid #eaeef2; padding-bottom: .2rem; margin-top: 2rem; }}
@@ -207,10 +224,14 @@ body.hide-private .private {{ display: none; }}
 function apiAll(open) {{
   document.querySelectorAll('.apimenu details').forEach(d => d.open = open);
 }}
+function navAll(open) {{
+  document.querySelectorAll('nav.site-nav details').forEach(d => d.open = open);
+}}
 </script>
 </head>
 <body>
 <nav class="site-nav"><div class="site">{site}</div>
+<div class="navbar"><button onclick="navAll(true)">Expand all</button><button onclick="navAll(false)">Collapse all</button></div>
 {menu}
 </nav>
 <main>
@@ -407,72 +428,128 @@ def _tool_label(name: str, root: Path) -> str:
     return doc.split("\n\n")[0].split(". ")[0].strip().rstrip(".")
 
 
-def _menu(current: str, site: "Site") -> str:
+Outline = List[Tuple[str, str, list]]
+"""Contents of a page: ``(text, anchor, children)`` per entry, nested."""
+
+
+def _outline_html(page: str, here: str, outline: Outline) -> str:
+    """Render the contents of a page as nested, collapsible lists.
+
+    Args:
+        page: Site path of the page the anchors are on.
+        here: Folder of the page the menu is for.
+        outline: The page's contents.
+
+    Returns:
+        HTML ``<ul>``; empty for an empty outline.
+    """
+    if not outline:
+        return ""
+    href = posixpath.relpath(page, here)
+    items = []
+    for text, anchor, children in outline:
+        link = f'<a href="{href}#{html.escape(anchor)}">{html.escape(text)}</a>'
+        if children:
+            items.append(f"<li><details><summary>{link}</summary>"
+                         f"{_outline_html(page, here, children)}</details></li>")
+        else:
+            items.append(f"<li>{link}</li>")
+    return "<ul>" + "".join(items) + "</ul>"
+
+
+def _menu(current: str, site: "Site",
+          outlines: Optional[Dict[str, Outline]] = None) -> str:
     """Return the site menu for one page.
 
     The groups of :data:`MENU_GROUPS`, then other documents, *Driver API*
     with the driver page, *Tools* with one page per tool (each with a short
-    description) and the changelog.
+    description) and *History* with the changelog. Every group can be
+    folded open and closed; the group of the current page is open. A page
+    with an outline can be folded open to its chapters (documents) or its
+    layers and classes (API pages); the current page is open.
 
     Args:
         current: Site path of the page the menu is for.
         site: The site being built.
+        outlines: Outline per site path; pages without one are plain links.
 
     Returns:
-        HTML links and group titles.
+        HTML of the menu.
     """
     here = posixpath.dirname(current) or "."
+    outlines = outlines or {}
     pages_of = dict(site.documents)
 
-    def link(page: str, name: str, label: str = "") -> str:
-        """Return one menu link.
+    def entry(page: str, name: str, label: str = "") -> str:
+        """Return the menu entry of one page.
 
         Args:
-            page: Site path of the linked page.
+            page: Site path of the page.
             name: Link text.
             label: Optional short description under the link text.
 
         Returns:
-            HTML ``<a>``, marked when it is the current page.
+            HTML: a link, or a collapsible block with the page's outline.
         """
         mark = ' class="current"' if page == current else ""
         small = f"<small>{html.escape(label)}</small>" if label else ""
-        return (f'<a href="{posixpath.relpath(page, here)}"{mark}>'
+        link = (f'<a href="{posixpath.relpath(page, here)}"{mark}>'
                 f'{html.escape(name)}{small}</a>')
+        sub = _outline_html(page, here, outlines.get(page, []))
+        if not sub:
+            return link
+        opened = " open" if page == current else ""
+        return (f'<details class="entry"{opened}><summary>{link}</summary>'
+                f"{sub}</details>")
 
-    def doc(src: str) -> str:
-        """Return the menu link of a document.
+    def doc(src: str) -> Tuple[str, str]:
+        """Return the site path and menu entry of a document.
 
         Args:
             src: Markdown source path.
 
         Returns:
-            HTML ``<a>``.
+            ``(site path, HTML)``.
         """
-        return link(pages_of[src], DOC_LABELS.get(src, posixpath.basename(src)[:-3]))
+        page = pages_of[src]
+        return page, entry(page, DOC_LABELS.get(src, posixpath.basename(src)[:-3]))
 
-    items, listed = [], {"CHANGELOG.md"}
-    for title, group in MENU_GROUPS:
-        if title:
-            items.append(f'<div class="group">{html.escape(title)}</div>')
-        items += [doc(src) for src in group if src in pages_of]
-        listed.update(group)
-    others = [src for src, _ in site.documents if src not in listed]
-    if others:
-        items.append('<div class="group">Other documents</div>')
-        items += [doc(src) for src in others]
-    items.append('<div class="group">Driver API</div>')
-    items += [link(page, "RT-950 Pro in CHIRP", "radtel_rt900.py: classes, "
-                   "methods, inheritance")
-              for src, page in site.apis if src.startswith("chirp:")]
-    items.append('<div class="group">Tools</div>')
-    items += [link(page, posixpath.basename(src),
-                   _tool_label(posixpath.basename(src), site.root))
-              for src, page in site.apis if not src.startswith("chirp:")]
+    def group(title: str, entries: List[Tuple[str, str]]) -> str:
+        """Return a collapsible group; open when it holds the current page.
+
+        Args:
+            title: Group title; empty for entries without a group.
+            entries: ``(site path, HTML)`` of the entries.
+
+        Returns:
+            HTML; empty when there are no entries.
+        """
+        if not entries:
+            return ""
+        body = "\n".join(html_ for _, html_ in entries)
+        if not title:
+            return body
+        opened = " open" if any(page == current for page, _ in entries) else ""
+        return (f'<details class="grp"{opened}><summary>{html.escape(title)}'
+                f"</summary>{body}</details>")
+
+    parts, listed = [], {"CHANGELOG.md"}
+    for title, sources in MENU_GROUPS:
+        parts.append(group(title, [doc(src) for src in sources if src in pages_of]))
+        listed.update(sources)
+    parts.append(group("Other documents", [doc(src) for src, _ in site.documents
+                                           if src not in listed]))
+    parts.append(group("Driver API", [
+        (page, entry(page, "RT-950 Pro in CHIRP",
+                     "radtel_rt900.py: classes, methods, inheritance"))
+        for src, page in site.apis if src.startswith("chirp:")]))
+    parts.append(group("Tools", [
+        (page, entry(page, posixpath.basename(src),
+                     _tool_label(posixpath.basename(src), site.root)))
+        for src, page in site.apis if not src.startswith("chirp:")]))
     if "CHANGELOG.md" in pages_of:
-        items.append('<div class="group">History</div>')
-        items.append(doc("CHANGELOG.md"))
-    return "\n".join(items)
+        parts.append(group("History", [doc("CHANGELOG.md")]))
+    return "\n".join(part for part in parts if part)
 
 
 # ===========================================================================
@@ -532,10 +609,62 @@ def rewrite_links(body: str, source: str, root: Path = ROOT,
     return _LINK.sub(fix, body), broken
 
 
+def _toc_outline(tokens: List[dict], depth: int = 2) -> Outline:
+    """Turn Python-Markdown's ``toc_tokens`` into an outline.
+
+    The single top heading (the page title) is skipped; ``depth`` levels
+    below it are kept.
+
+    Args:
+        tokens: ``Markdown.toc_tokens`` of a converted document.
+        depth: Number of heading levels to keep.
+
+    Returns:
+        The outline.
+    """
+    if len(tokens) == 1 and tokens[0]["level"] == 1:
+        tokens = tokens[0]["children"]
+    if depth <= 0:
+        return []
+    return [(html.unescape(t["name"]), t["id"], _toc_outline(t["children"], depth - 1)
+             if t["children"] else []) for t in tokens]
+
+
+def convert(source: str, root: Path = ROOT,
+            generated: Sequence[str] = ()) -> Tuple[str, str, Outline, List[str]]:
+    """Convert one Markdown document to the body of its page.
+
+    Args:
+        source: Markdown source, relative to ``root``.
+        root: Repository root.
+        generated: Site paths of the generated (API) pages, for links.
+
+    Returns:
+        ``(title, body HTML, outline, broken links)``.
+
+    Raises:
+        BuildError: If the ``markdown`` package is not installed.
+    """
+    if markdown is None:
+        raise BuildError("The markdown package is missing: pip install markdown")
+    text = (root / source).read_text(encoding="utf-8")
+    converter = markdown.Markdown(extensions=["tables", "fenced_code", "toc"])
+    body = converter.convert(text)
+    body, broken = rewrite_links(body, source, root, generated)
+    match = re.search(r"^#\s+(.+)$", text, re.MULTILINE)
+    title = match.group(1).strip() if match else source
+    # toc_tokens is set on the instance by the toc extension at run time
+    tokens = converter.toc_tokens  # pylint: disable=no-member
+    return title, body, _toc_outline(tokens), broken
+
+
 def render_page(source: str, all_pages: Sequence[Tuple[str, str]],
                 root: Path = ROOT,
                 apis: Sequence[Tuple[str, str]] = ()) -> Tuple[str, List[str]]:
     """Convert one Markdown document to a complete HTML page.
+
+    The menu shows only this page's own outline; :func:`build` gives every
+    page the outlines of all pages.
 
     Args:
         source: Markdown source, relative to ``root``.
@@ -549,30 +678,37 @@ def render_page(source: str, all_pages: Sequence[Tuple[str, str]],
     Raises:
         BuildError: If the ``markdown`` package is not installed.
     """
-    if markdown is None:
-        raise BuildError("The markdown package is missing: pip install markdown")
-    text = (root / source).read_text(encoding="utf-8")
-    body = markdown.markdown(text, extensions=["tables", "fenced_code", "toc"])
-    body, broken = rewrite_links(body, source, root, [p for _, p in apis])
-    match = re.search(r"^#\s+(.+)$", text, re.MULTILINE)
-    title = match.group(1).strip() if match else source
-    page_html = _TEMPLATE.format(title=html.escape(title), site=TITLE,
-                                 menu=_menu(_page_of(source),
-                                           Site(root, list(all_pages), list(apis))),
-                                 body=body, source=html.escape(source))
-    return page_html, broken
+    title, body, outline, broken = convert(source, root, [p for _, p in apis])
+    page = _page_of(source)
+    menu = _menu(page, Site(root, list(all_pages), list(apis)), {page: outline})
+    return _page(title, menu, body, source), broken
 
 
-def _api_page(source: str, page: str, site: Site) -> str:
-    """Render one API page.
+def _page(title: str, menu: str, body: str, source: str) -> str:
+    """Fill the page template.
+
+    Args:
+        title: Page title (plain text).
+        menu: Menu HTML.
+        body: Body HTML.
+        source: Source path shown in the footer.
+
+    Returns:
+        The complete page.
+    """
+    return _TEMPLATE.format(title=html.escape(title), site=TITLE, menu=menu,
+                            body=body, source=html.escape(source))
+
+
+def _api_body(source: str, site: Site) -> Tuple[str, str, str, Outline]:
+    """Render the body of one API page.
 
     Args:
         source: ``chirp:radtel_rt900.py`` or a tool path.
-        page: Site path of the page.
         site: The site being built.
 
     Returns:
-        The page HTML.
+        ``(title, body HTML, shown source path, outline)``.
 
     Raises:
         OSError: If a source file cannot be read.
@@ -581,22 +717,19 @@ def _api_page(source: str, page: str, site: Site) -> str:
     """
     if source.startswith("chirp:"):
         spec = driver_spec(site.chirp_branch)
+        shown = "chirp/drivers/radtel_rt900.py"
         if site.chirp_source is None:
             body = (f"<h1>{html.escape(spec.title)}</h1><p>This site was built"
                     " without the CHIRP source (<code>--chirp-source</code>);"
                     " see the published site.</p>")
-        else:
-            body = apidoc.render_api(
-                site.chirp_source.read_text(encoding="utf-8"), spec)
-        shown = "chirp/drivers/radtel_rt900.py"
+            return "API: radtel_rt900.py", body, shown, []
+        text = site.chirp_source.read_text(encoding="utf-8")
     else:
-        body = apidoc.render_api(
-            (site.root / source).read_text(encoding="utf-8"),
-            tool_spec(source, site.branch))
+        spec = tool_spec(source, site.branch)
         shown = source
-    return _TEMPLATE.format(title=html.escape("API: " + posixpath.basename(shown)),
-                            site=TITLE, menu=_menu(page, site),
-                            body=body, source=html.escape(shown))
+        text = (site.root / source).read_text(encoding="utf-8")
+    return ("API: " + posixpath.basename(shown), apidoc.render_api(text, spec),
+            shown, apidoc.outline(text, spec))
 
 
 # ===========================================================================
@@ -605,7 +738,7 @@ def _api_page(source: str, page: str, site: Site) -> str:
 
 
 def _render_all(site: Site) -> List[Tuple[str, str]]:
-    """Render every document and API page.
+    """Render every document and API page, with the full menu.
 
     Args:
         site: The site being built.
@@ -620,16 +753,21 @@ def _render_all(site: Site) -> List[Tuple[str, str]]:
         SyntaxError: If a source file cannot be parsed.
         KeyError: If the driver no longer has an object the spec names.
     """
-    rendered, problems = [], []
+    bodies, outlines, problems = [], {}, []
+    generated = [p for _, p in site.apis]
     for source, page in site.documents:
-        page_html, broken = render_page(source, site.documents, site.root,
-                                        site.apis)
-        rendered.append((page, page_html))
+        title, body, outline, broken = convert(source, site.root, generated)
+        bodies.append((page, title, body, source))
+        outlines[page] = outline
         problems += [f"{source}: {link}" for link in broken]
     if problems:
         raise BuildError("Broken links:\n  " + "\n  ".join(problems))
-    rendered += [(page, _api_page(source, page, site)) for source, page in site.apis]
-    return rendered
+    for source, page in site.apis:
+        title, body, shown, outline = _api_body(source, site)
+        bodies.append((page, title, body, shown))
+        outlines[page] = outline
+    return [(page, _page(title, _menu(page, site, outlines), body, shown))
+            for page, title, body, shown in bodies]
 
 
 def build(out: Path, root: Path = ROOT, chirp_source: Optional[Path] = None,
