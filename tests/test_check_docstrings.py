@@ -60,9 +60,9 @@ def test_main_exit_status(tmp_path, capsys):
 
 
 def test_repository_is_fully_documented():
-    """Every tool and the site build pass the check."""
+    """Every tool and the site build modules pass the check."""
     files = sorted(glob.glob(os.path.join(ROOT, "tools", "*.py")))
-    files.append(os.path.join(ROOT, "docs", "build.py"))
+    files += [os.path.join(ROOT, "docs", name) for name in ("build.py", "apidoc.py")]
     assert check_docstrings.main(files) == 0
 
 

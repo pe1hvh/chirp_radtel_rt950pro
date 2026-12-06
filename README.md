@@ -8,7 +8,7 @@ The driver itself is part of CHIRP's `radtel_rt900.py` (class `RT950Pro`,
 a subclass of the RT-920 driver). It is developed in the fork
 [pe1hvh/chirp](https://github.com/pe1hvh/chirp), branch
 `radtel-rt950pro-zonetabs`, and is not yet merged into CHIRP. See
-[docs/chirp-driver.md](docs/chirp-driver.md).
+[docs/functional-design.md](docs/functional-design.md).
 
 > This repository held a standalone driver, `radtel_rt950pro.py`, up to
 > version 0.2.0. It is no longer maintained; the CHIRP driver replaces it.
@@ -24,11 +24,16 @@ The documents are also published as a website:
 
 | Document | Content |
 |---|---|
-| [docs/chirp-driver.md](docs/chirp-driver.md) | the RT-950 Pro in CHIRP: tabs, zone tabs, settings, safety measures, how to use it before it is in CHIRP |
+| [docs/functional-design.md](docs/functional-design.md) | functional design: what the driver does — tabs, zones and Channel Divide, settings, safety rules, use before it is in CHIRP |
+| [docs/technical-design.md](docs/technical-design.md) | technical design: classes and hooks, zone tabs, read and write ranges, identification, settings, testing |
 | [docs/memory-map.md](docs/memory-map.md) | memory map: channels, VFO, settings, DTMF, FM/AM/SSB, zone names, APRS |
 | [docs/protocol.md](docs/protocol.md) | clone protocol: handshake, XOR key, blocks, timing and write order |
 | [docs/status.md](docs/status.md) | tests on the radio, sources, risks and open points |
 | [CHANGELOG.md](CHANGELOG.md) | changes per version |
+
+The site also has API pages, generated from the source: the RT-950 Pro
+classes in CHIRP's `radtel_rt900.py` (inheritance, methods, constants) and
+every tool below.
 
 ## Tools
 
@@ -92,7 +97,7 @@ missing document. To build it locally:
 pip install markdown
 python3 docs/build.py        # HTML in ./site
 ``` CHIRP's own tests of the driver run in the fork
-([docs/chirp-driver.md](docs/chirp-driver.md), *CHIRP's checks*).
+([docs/technical-design.md](docs/technical-design.md), *B5. Testing*).
 
 ## Credits
 
