@@ -75,3 +75,22 @@ def test_design_links_of_the_driver_page_exist(tmp_path):
             text = (tmp_path / "site" / "api" / page).resolve().read_text(encoding="utf-8")
             if anchor:
                 assert f'id="{anchor}"' in text, href
+
+
+def test_menu_is_collapsible_with_outlines(tmp_path):
+    """Groups and pages fold open; the current page's group and outline are open.
+
+    Args:
+        tmp_path: pytest's temporary directory.
+    """
+    build.build(tmp_path / "site")
+    page = (tmp_path / "site" / "docs" / "technical-design.html").read_text(encoding="utf-8")
+    nav = page.split('<nav class="site-nav">')[1].split("</nav>")[0]
+    assert '<details class="grp" open><summary>Technical</summary>' in nav
+    assert '<details class="grp"><summary>Functional</summary>' in nav
+    assert '<details class="entry" open><summary><a href="technical-design.html" ' \
+        'class="current">' in nav
+    assert 'href="technical-design.html#b22-hooks-in-rt900bt">B2.2 Hooks in RT900BT' in nav
+    assert 'href="functional-design.html#a4-safety-rules"' in nav
+    assert 'href="../api/rt950link.html#Link"' in nav
+    assert "navAll(true)" in nav

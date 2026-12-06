@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 — 2026-12-06
+
+### Changed
+- Site menu: every group (Functional, Technical, Driver API, Tools,
+  History) folds open and closed; the group of the current page is open.
+  Every page folds open to its contents: the chapters of a document
+  (two heading levels) and the layers with their classes and functions of
+  an API page. *Expand all* / *Collapse all* above the menu.
+
 ## 0.3.0 — 2026-12-06
 
 This repository now holds documentation and measurement tools only. The
