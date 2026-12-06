@@ -14,7 +14,7 @@ Status legend:
 - **ext**: from another source, not confirmed here.
 
 The CHIRP driver (`RT950Pro` in `chirp/drivers/radtel_rt900.py`) uses the
-same layout. See [chirp-driver.md](chirp-driver.md).
+same layout. See the [technical design](technical-design.md).
 
 ## Address spaces
 
@@ -125,7 +125,7 @@ offered only by the radio's own *Step* menu (HW: one dump per step; only
 
 One setting per byte, in the low nibble unless noted; the high nibble is
 kept. Labels as in the driver's memory format; CHIRP's *Function Settings*
-shows only some of them (see [chirp-driver.md](chirp-driver.md)).
+shows only some of them (see the [functional design](functional-design.md), *A3.4*).
 
 | Address | Setting | Address | Setting |
 |---|---|---|---|
