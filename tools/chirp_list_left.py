@@ -59,7 +59,8 @@ def main() -> None:
         shutil.copy2(backup, path)
         print("Original restored:", path)
         return
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
     if NEW in text:
         print("Already applied:", path)
         return
@@ -67,7 +68,8 @@ def main() -> None:
         sys.exit("Expected line not found exactly once; CHIRP version differs. Nothing changed.")
     if not os.path.exists(backup):
         shutil.copy2(path, backup)
-    open(path, "w", encoding="utf-8").write(text.replace(OLD, NEW))
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text.replace(OLD, NEW))
     print("Applied:", path)
     print("Backup: ", backup)
 
